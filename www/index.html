@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Harianku: jadwal harian</title>
+  <meta name="description" content="Susun jadwal harian dan dapatkan pengingatnya. Data tersimpan di perangkatmu sendiri.">
+  <meta name="theme-color" content="#1763ad">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <script>
+    // Pasang tema sebelum halaman digambar supaya tidak berkedip.
+    try {
+      var t = (JSON.parse(localStorage.getItem('harianku:v1')) || {}).settings.theme;
+    } catch (e) {}
+    if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    document.documentElement.dataset.theme = t;
+  </script>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="js/app.js"></script>
+</head>
+<body>
+  <div class="shell">
+    <nav class="nav" aria-label="Menu utama">
+      <a href="#hari-ini"><span class="pill"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17h16M7 17a5 5 0 0 1 10 0M12 5v3M4.6 9.6l2 1.6M19.4 9.6l-2 1.6"/></svg></span>Hari ini</a>
+      <a href="#semua"><span class="pill"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></svg></span>Semua jadwal</a>
+      <a href="#pengaturan"><span class="pill"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></span>Pengaturan</a>
+    </nav>
+    <main id="view"></main>
+  </div>
+  <button class="fab" id="add" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Tambah jadwal</button>
+
+  <div class="stack" id="stack">
+    <div id="alerts" role="alert"></div>
+    <div id="toast" role="status"></div>
+  </div>
+
+  <dialog id="sheet" aria-labelledby="sheet-title">
+    <form id="form" method="dialog" novalidate>
+      <header class="sheet-head">
+        <h2 id="sheet-title">Tambah jadwal</h2>
+        <button type="button" class="icon-btn" id="close" aria-label="Tutup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      </header>
+      <div class="field">
+        <label for="f-title">Nama kegiatan</label>
+        <input id="f-title" name="title" maxlength="80" autocomplete="off" placeholder="Misalnya: Olahraga pagi" aria-describedby="e-title">
+        <p class="error" id="e-title" hidden>Isi nama kegiatannya dulu.</p>
+      </div>
+      <div class="field">
+        <label for="f-time">Jam</label>
+        <input id="f-time" name="time" type="time" aria-describedby="e-time">
+        <p class="error" id="e-time" hidden>Pilih jamnya dulu.</p>
+      </div>
+      <fieldset class="field">
+        <legend>Ulangi</legend>
+        <div class="segment">
+          <label><input type="radio" name="repeat" value="once"><span>Sekali</span></label>
+          <label><input type="radio" name="repeat" value="daily"><span>Setiap hari</span></label>
+          <label><input type="radio" name="repeat" value="weekly"><span>Pilih hari</span></label>
+        </div>
+      </fieldset>
+      <div class="field" id="g-date">
+        <label for="f-date">Tanggal</label>
+        <input id="f-date" name="date" type="date" aria-describedby="e-date">
+        <p class="error" id="e-date" hidden>Pilih tanggalnya dulu.</p>
+      </div>
+      <fieldset class="field" id="g-days" aria-describedby="e-days">
+        <legend>Hari</legend>
+        <div class="days" id="f-days"></div>
+        <p class="error" id="e-days" hidden>Pilih minimal satu hari.</p>
+      </fieldset>
+      <div class="field">
+        <label for="f-remind">Pengingat</label>
+        <select id="f-remind" name="remind">
+          <option value="">Tanpa pengingat</option>
+          <option value="0">Tepat waktu</option>
+          <option value="5">5 menit sebelumnya</option>
+          <option value="10">10 menit sebelumnya</option>
+          <option value="15">15 menit sebelumnya</option>
+          <option value="30">30 menit sebelumnya</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="f-note">Catatan (opsional)</label>
+        <textarea id="f-note" name="note" rows="2" maxlength="500"></textarea>
+      </div>
+      <footer class="sheet-foot">
+        <button type="button" class="btn danger" id="delete">Hapus</button>
+        <button type="submit" class="btn primary">Simpan jadwal</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <dialog id="restore" aria-labelledby="restore-title">
+    <h2 id="restore-title">Pulihkan backup</h2>
+    <p id="restore-text"></p>
+    <footer class="sheet-foot wrap">
+      <button type="button" class="btn" value="cancel">Batal</button>
+      <button type="button" class="btn danger" value="replace">Ganti semua</button>
+      <button type="button" class="btn primary" value="merge">Gabungkan</button>
+    </footer>
+  </dialog>
+  <input type="file" id="file" accept=".json,application/json" hidden>
+  <noscript>Harianku butuh JavaScript untuk berjalan.</noscript>
+</body>
+</html>
