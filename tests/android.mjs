@@ -244,7 +244,9 @@ async function main() {
   // 4. Halaman pengaturan dan tombol Kembali.
   await wake();
   app = await open();
-  check('tombol Kembali pulang ke Hari ini', await pressBack(app));
+  let back = 0;
+  for (let i = 0; i < 5; i++) if (await pressBack(app)) back += 1;
+  check('tombol Kembali pulang ke Hari ini, 5 kali', back === 5, `${back} berhasil`);
   await app.run(`location.hash = '#pengaturan'`);
   await wait(1200);
   shot('5-pengaturan');
