@@ -13,6 +13,9 @@ const TEST_DELAY = 10_000;
 
 let permissionNow = 'default';
 export const permission = () => permissionNow;
+let version = '';
+/** Nomor versi yang terpasang, misalnya 1.1.0. */
+export const appVersion = () => version;
 let device = { merek: '', bebasBaterai: true };
 export const deviceInfo = () => device;
 
@@ -156,6 +159,7 @@ export function paintBars(theme) {
 export async function start({ onAction, onBack, onChange }) {
   if (!isNative) return;
   document.documentElement.classList.add('native');
+  ({ version } = await App.getInfo());
   App.addListener('backButton', () => { if (!onBack()) App.minimizeApp(); });
   await LocalNotifications.registerActionTypes({
     types: [{ id: 'pengingat', actions: [{ id: 'done', title: 'Selesai' }, { id: 'snooze', title: 'Tunda 10 menit' }] }],

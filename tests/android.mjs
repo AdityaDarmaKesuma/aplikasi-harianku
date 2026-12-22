@@ -223,7 +223,26 @@ async function stacked() {
   shot('tumpuk-1-panel');
   sh('cmd statusbar collapse');
   app = await open();
+  await updateNotice(app);
+}
+
+/** Pemberitahuan versi baru: nomornya dibaca dari GitHub, tombolnya membuka halaman unduhan di browser. */
+async function updateNotice(app) {
+  const card = () => app.run(`document.querySelector('[data-fk="unduh-versi"]')?.closest('.card').textContent ?? ''`);
+  const latest = await until(() => app.run(`import('/js/update.js').then(async (u) => { await u.check(); return u.available('0.0.1'); })`), 30, 5000);
+  check('nomor versi terbaru terbaca dari GitHub', /^\d+\.\d+\.\d+$/.test(latest ?? ''), latest);
+  const pretend = (tag) => app.run(`localStorage.setItem('harianku:versi', JSON.stringify({ at: Date.now(), latest: '${tag}' })); setTimeout(() => location.reload(), 100); 1`);
+  await pretend('v0.0.1');
+  await wait(4000);
+  check('tidak ada pemberitahuan kalau sudah terbaru', await card() === '', await card());
+  await pretend('v9.9.9');
+  check('pemberitahuan versi baru tampil', await until(async () => /9\.9\.9/.test(await card()), 15), await card());
+  shot('tumpuk-2-versi-baru');
   check('tidak ada error di halaman', app.errors.length === 0, app.errors.join(' | '));
+  sh('logcat -c');
+  await app.run(`document.querySelector('[data-fk="unduh-versi"]').click()`);
+  const opened = await until(() => grep('logcat -d', /START u0.*harianku\.adityadarma\.site\/download/, 1) || grep('logcat -d', /START u0.*action\.VIEW.*dat=https/, 1), 10);
+  check('tombol Unduh membuka browser', !!opened, opened);
   app.close();
 }
 
@@ -239,7 +258,8 @@ async function endless() {
 
   // 1. Nadanya 28 detik. Kalau masih terdengar setelah 65 detik, berarti memang diulang.
   let when = await save(app, 'Terus satu', 0.4);
-  const saved = sh(`run-as ${APP} sh -c 'cat shared_prefs/*.xml'`).match(/bunyiTerus[^,}]*/g)?.join(' ') ?? '';
+  // Android menulis file ini sesaat kemudian, jadi ditunggu.
+  const saved = await until(() => sh(`run-as ${APP} sh -c 'cat shared_prefs/*.xml'`).match(/bunyiTerus[^,}]*/g)?.join(' '), 10) ?? '';
   check('batas 5 menit ikut dititipkan', /:5\b/.test(saved), saved);
   check('aplikasi benar-benar dimatikan', await sleepPhone(app));
   let hit = await delay('Terus satu', when);

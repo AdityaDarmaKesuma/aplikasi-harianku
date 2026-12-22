@@ -37,7 +37,16 @@ Oppo, Realme, Vivo, dan Huawei punya pengaturan serupa. Nama menunya bisa sediki
 | Masalah | Yang dicek |
 |---|---|
 | Notifikasi muncul tanpa suara | Volume notifikasi HP, mode senyap, dan mode Jangan Ganggu |
+| Pengingat bisu selama notifikasi lama belum ditutup | Perbarui ke versi 1.1.0 atau lebih baru |
 | Pengingat tidak muncul | Izin notifikasi dan langkah nomor 3 |
 | Pengingat berhenti setelah aplikasi dipaksa berhenti | Buka aplikasinya sekali, semua pengingat dipasang lagi |
 
-Pembaruan bisa dipasang langsung di atas versi lama, jadwalnya tetap ada. Kalau aplikasinya dihapus, jadwalnya ikut terhapus, jadi unduh backup dulu.
+## Memperbarui
+
+Mulai versi 1.1.0, Harianku memberi tahu saat ada versi baru. Pembaruannya tetap kamu pasang sendiri:
+
+1. Tekan **Unduh** di pemberitahuannya, atau buka [harianku.adityadarma.site/download](https://harianku.adityadarma.site/download/).
+2. Pasang filenya langsung di atas versi lama. Jadwalmu tetap ada.
+3. Buka Harianku sekali, supaya semua pengingat dipasang ulang dengan versi baru.
+
+Jangan hapus versi lama dulu, karena jadwalnya ikut terhapus.

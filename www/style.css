@@ -104,6 +104,7 @@ small { display: block; font-size: .875rem; font-weight: 400; color: var(--muted
 .nav a[aria-current] .pill { background: var(--sun); color: var(--on-sun); }
 
 .btn { min-height: 46px; padding: 8px 18px; border-radius: 12px; font-weight: 650; background: var(--sunken); white-space: nowrap; }
+a.btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
 .btn.primary { background: var(--sun); color: var(--on-sun); }
 .btn.danger { background: none; color: var(--danger); }
 .icon-btn { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; color: var(--muted); flex: none; }

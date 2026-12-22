@@ -4,6 +4,7 @@ import * as sound from './sound.js';
 import * as remind from './reminders.js';
 import * as sky from './sky.js';
 import * as native from './native.js';
+import * as update from './update.js';
 import { icon, iconFor, svg } from './icons.js';
 
 const $ = (id) => document.getElementById(id);
@@ -143,6 +144,26 @@ function notifCard() {
       h('button', { type: 'button', class: 'btn', 'data-fk': 'notif-no', onclick: () => db.update((s) => { s.settings.hideNotifCard = true; }) }, 'Nanti saja')));
 }
 
+const downloadLink = () => h('a', { class: 'btn primary', href: update.DOWNLOAD, 'data-fk': 'unduh-versi' }, 'Unduh');
+const UPDATE_TEXT = 'Pasang langsung di atas versi lama, jadwalmu tetap ada.';
+
+function updateCard() {
+  const next = native.isNative && update.available(native.appVersion());
+  if (!next || update.isHidden(next)) return null;
+  return h('section', { class: 'card' },
+    h('p', {}, h('strong', {}, `Harianku ${next} sudah tersedia.`), ` ${UPDATE_TEXT}`),
+    h('div', { class: 'actions' }, downloadLink(),
+      h('button', { type: 'button', class: 'btn', 'data-fk': 'versi-nanti', onclick: () => { update.hide(next); render(); } }, 'Nanti saja')));
+}
+
+function versionCard() {
+  if (!native.isNative || !native.appVersion()) return null;
+  const next = update.available(native.appVersion());
+  return h('section', { class: 'card' }, h('h2', {}, 'Versi aplikasi'),
+    h('p', {}, `Terpasang: ${native.appVersion()}.`, next && ` Versi ${next} sudah tersedia. ${UPDATE_TEXT}`),
+    next && h('div', { class: 'actions' }, downloadLink()));
+}
+
 function todayView(now) {
   const today = S.keyOf(now);
   const items = S.itemsOn(db.state.items, selected);
@@ -171,6 +192,7 @@ function todayView(now) {
     h('div', { class: 'body' },
       weekStrip(today),
       notifCard(),
+      updateCard(),
       items.length > 0 && selected <= today && h('div', { class: 'progress' },
         h('p', {}, allDone ? 'Semua selesai, mantap!' : `${doneCount} dari ${items.length} selesai`),
         h('div', { class: 'bars', 'aria-hidden': 'true' }, items.map((i) => h('i', {
@@ -300,7 +322,8 @@ function settingsView(now) {
       h('p', {}, `Jadwalmu hanya tersimpan di perangkat ini. Unduh backup sebelum ganti HP atau menghapus ${native.isNative ? 'aplikasi' : 'data browser'}.`),
       h('div', { class: 'actions' },
         h('button', { type: 'button', class: 'btn', 'data-fk': 'export', onclick: exportFile }, 'Unduh backup'),
-        h('button', { type: 'button', class: 'btn', 'data-fk': 'import', onclick: () => $('file').click() }, 'Pulihkan backup')))),
+        h('button', { type: 'button', class: 'btn', 'data-fk': 'import', onclick: () => $('file').click() }, 'Pulihkan backup'))),
+      versionCard()),
   ];
 }
 
@@ -562,7 +585,7 @@ remind.startTicker(tick);
 tick();
 native.start({
   onAction: act,
-  onChange: render,
+  onChange() { render(); update.check().then(render); },
   /** Tombol Kembali. Mengembalikan false kalau sudah di halaman utama. */
   onBack() {
     const dialog = document.querySelector('dialog[open]');

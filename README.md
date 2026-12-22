@@ -87,6 +87,7 @@ Kalau nada di `www/js/sound.js` diubah, jalankan `node tools/buat-nada.mjs` untu
 
 Jadwal disimpan di `localStorage` browser dan tidak dikirim ke mana pun. Akibatnya:
 
+- Versi APK memeriksa nomor versi terbaru di GitHub, paling sering tiap 12 jam. Jadwalmu tidak ikut dikirim.
 - Jadwal tidak tersinkron antar perangkat atau antar browser.
 - Jadwal hilang kalau data browser dihapus. Unduh backup lewat **Pengaturan → Unduh backup**, lalu pulihkan di perangkat lain dengan **Pulihkan backup**.
 
@@ -101,6 +102,7 @@ Jadwal disimpan di `localStorage` browser dan tidak dikirim ke mana pun. Akibatn
 | `www/js/store.js` | Penyimpanan, backup, dan pemulihan |
 | `www/js/reminders.js` | Notifikasi dan penundaan |
 | `www/js/native.js` | Penghubung ke alarm Android, hanya dipakai di APK |
+| `www/js/update.js` | Pemberitahuan versi baru, hanya dipakai di APK |
 | `www/js/sound.js` | Nada pengingat |
 | `www/js/sky.js`, `www/js/icons.js` | Warna langit dan ikon kegiatan |
 | `www/sw.js` | Mode offline dan klik notifikasi |
