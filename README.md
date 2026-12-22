@@ -2,6 +2,8 @@
 
 Aplikasi web untuk menyusun jadwal harian, lengkap dengan pengingat dan nada. Tanpa akun, tanpa database: semua jadwal tersimpan di perangkatmu sendiri.
 
+**Coba langsung:** [aplikasi-harianku.vercel.app](https://aplikasi-harianku.vercel.app)
+
 ![Tampilan Harianku di siang dan malam hari](docs/tampilan.jpg)
 
 ## Fitur
