@@ -66,6 +66,25 @@ Setelah itu, setiap perubahan yang di-push ke branch `main` akan terpasang otoma
 3. Masukkan data itu di pengaturan DNS tempat kamu membeli domain. Salin persis seperti yang ditampilkan Vercel.
 4. Tunggu sampai statusnya valid. Biasanya beberapa menit, kadang sampai 24 jam atau lebih.
 
+## Versi Android (APK)
+
+> Masih tahap percobaan.
+
+Di versi APK, pengingat dititipkan ke alarm Android, jadi tetap berbunyi saat aplikasinya ditutup, layar terkunci, atau HP dinyalakan ulang. Tampilan dan kodenya sama dengan versi web.
+
+APK dibuat otomatis oleh GitHub Actions setiap ada perubahan:
+
+1. Buka tab **Actions**, lalu pilih **APK percobaan** yang paling atas dan bertanda centang.
+2. Di bagian **Artifacts**, unduh **Harianku-uji**. Kamu harus masuk ke akun GitHub.
+3. Ekstrak file ZIP-nya, lalu pindahkan `Harianku-uji.apk` ke HP dan pasang.
+4. Buka aplikasinya, lalu izinkan notifikasi.
+
+Di Xiaomi, Oppo, Vivo, dan beberapa merek lain, ikuti juga petunjuk **Supaya tidak dihentikan HP** di halaman Pengaturan. Nada mengikuti volume notifikasi HP dan tidak berbunyi saat mode senyap.
+
+APK percobaan memakai ID dan kunci sendiri (`android/app/uji.keystore`, sengaja dibagikan), jadi terpasang terpisah dari versi resmi nanti.
+
+Kalau nada di `www/js/sound.js` diubah, jalankan `node tools/buat-nada.mjs` untuk memperbarui file suaranya.
+
 ## Data dan privasi
 
 Jadwal disimpan di `localStorage` browser dan tidak dikirim ke mana pun. Akibatnya:
@@ -83,8 +102,11 @@ Jadwal disimpan di `localStorage` browser dan tidak dikirim ke mana pun. Akibatn
 | `www/js/schedule.js` | Perhitungan tanggal, pengulangan, dan pengingat |
 | `www/js/store.js` | Penyimpanan, backup, dan pemulihan |
 | `www/js/reminders.js` | Notifikasi dan penundaan |
+| `www/js/native.js` | Penghubung ke alarm Android, hanya dipakai di APK |
 | `www/js/sound.js` | Nada pengingat |
 | `www/js/sky.js`, `www/js/icons.js` | Warna langit dan ikon kegiatan |
 | `www/sw.js` | Mode offline dan klik notifikasi |
+| `android/` | Proyek Android |
+| `tests/android.mjs` | Uji pengingat di emulator Android |
 
 Jalankan tes dengan `npm test`.
