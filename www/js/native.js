@@ -2,13 +2,12 @@
 // Pengingat dititipkan ke alarm Android, jadi tetap berbunyi saat aplikasi ditutup.
 import { fromKey, planReminders, showTime } from './schedule.js';
 import { isDone, state } from './store.js';
+import { MAX_MINUTES } from './sound.js';
 
 const cap = window.Capacitor;
 export const isNative = cap?.isNativePlatform?.() === true;
 const { LocalNotifications, App, SystemBars, Filesystem, Share, Perangkat } = cap?.Plugins ?? {};
 
-/** Notifikasi memutar file suara sekali, jadi "sampai dimatikan" belum ada di APK. */
-export const MAX_REPEAT = 10;
 const TEST_ID = 1;
 const TEST_DELAY = 10_000;
 
@@ -35,8 +34,9 @@ export async function askPermission() {
 /** Di Android, nada menempel pada saluran notifikasi dan tidak bisa diubah setelah dibuat. */
 async function ensureChannel() {
   const { sound, repeat } = state.settings;
-  const file = sound === 'senyap' ? sound : `${sound}_${repeat || MAX_REPEAT}`;
-  const id = `nada-${file}`;
+  // "Sampai dimatikan" (0) memakai file terpanjang yang diulang terus oleh Android.
+  const file = sound === 'senyap' ? sound : `${sound}_${repeat || 10}`;
+  const id = sound === 'senyap' || repeat ? `nada-${file}` : `nada-${sound}_terus`;
   await LocalNotifications.createChannel({
     id, name: 'Pengingat jadwal', description: 'Bunyi saat jadwalmu tiba',
     sound: `${file}.ogg`, importance: 5, visibility: 1, vibration: sound !== 'senyap',
@@ -51,7 +51,10 @@ async function dropOldChannels(current) {
   }
 }
 
-const base = (channelId) => ({ channelId, smallIcon: 'ic_pengingat', iconColor: '#1763ad' });
+/** bunyiTerus dibaca oleh tambahan kita di plugin notifikasi (folder patches). */
+const base = (channelId) => ({
+  channelId, smallIcon: 'ic_pengingat', iconColor: '#1763ad', ...(channelId.endsWith('_terus') && { bunyiTerus: MAX_MINUTES }),
+});
 
 function toNotification({ id, at, item, key }, channelId) {
   const schedule = { at: new Date(at).toISOString(), allowWhileIdle: true };

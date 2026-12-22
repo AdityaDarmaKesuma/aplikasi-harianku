@@ -1,5 +1,6 @@
-// Uji pengingat di Android sungguhan atau emulator: node tests/android.mjs <file.apk> [ulang|resmi]
+// Uji pengingat di Android sungguhan atau emulator: node tests/android.mjs <file.apk> [ulang|terus|resmi]
 // "ulang" membunyikan pengingat dan menekan tombol Kembali berkali-kali, untuk mencari masalah yang kadang muncul.
+// "terus" menguji pilihan nada "Sampai dimatikan".
 // "resmi" menguji APK resmi lewat layar, karena halamannya tidak bisa dibuka dari luar.
 // Aplikasinya dimatikan dulu, jadi yang diuji adalah alarm Android, bukan halamannya.
 import { execFileSync } from 'node:child_process';
@@ -154,6 +155,96 @@ async function repeated() {
   app.close();
 }
 
+/** Matikan aplikasi dan tidurkan HP. Aplikasinya tidak boleh dibutuhkan supaya nada jalan atau berhenti. */
+async function sleepPhone(app) {
+  app.close();
+  const dead = await kill();
+  sh('input keyevent KEYCODE_SLEEP');
+  sh('dumpsys battery unplug');
+  sh('dumpsys deviceidle force-idle');
+  return dead;
+}
+async function wakePhone() {
+  sh('dumpsys deviceidle unforce');
+  sh('dumpsys battery reset');
+  await wake();
+}
+/** Mendengarkan selama sekian detik. Jeda sesaat saat nadanya diulang tidak dihitung diam. */
+async function listen(seconds) {
+  const end = Date.now() + seconds * 1000;
+  let quiet = 0;
+  let longest = 0;
+  while (Date.now() < end) {
+    quiet = playing() ? 0 : quiet + 1;
+    longest = Math.max(longest, quiet);
+    await wait(700);
+  }
+  return longest < 3;
+}
+const silent = (seconds) => until(() => !playing(), seconds, 500);
+
+async function endless() {
+  let app = await open();
+  await app.run(`Promise.all([import('/js/store.js'), import('/js/native.js')]).then(async ([db, n]) => { db.update((s) => { s.settings.repeat = 0; }); location.hash = '#pengaturan'; await n.sync(); })`);
+  await wait(1500);
+  check('pilihan Sampai dimatikan tersedia dan terpilih', await app.run(`document.querySelector('[name="Ulangi nada"][value="0"]')?.checked === true`));
+  await app.run(`document.querySelector('[name="Ulangi nada"]').closest('.card').scrollIntoView({ block: 'center' })`);
+  await wait(500);
+  shot('terus-1-pengaturan');
+
+  // 1. Nadanya 28 detik. Kalau masih terdengar setelah 65 detik, berarti memang diulang.
+  let when = await save(app, 'Terus satu', 0.4);
+  const saved = await app.run(`Capacitor.Plugins.LocalNotifications.getAll({ state: 'SCHEDULED' }).then((r) => JSON.stringify(r.notifications.map((n) => [n.channelId, n.bunyiTerus])))`);
+  check('batas 5 menit ikut dititipkan', saved === '[["nada-lonceng_terus",5]]', saved);
+  check('aplikasi benar-benar dimatikan', await sleepPhone(app));
+  let hit = await delay('Terus satu', when);
+  check('pengingat muncul saat HP tidur', hit && hit.late < 20, hit ? `terlambat ${hit.late.toFixed(1)} detik` : 'tidak muncul');
+  check('nada mulai berbunyi', await until(() => playing(), 8, 300));
+  check('nada terus berulang selama 65 detik', await listen(65));
+  details.push(soundFacts());
+  await wakePhone();
+  details.push(`setelah layar dinyalakan, nada masih jalan: ${!!playing()}`);
+  sh('cmd statusbar expand-notifications');
+  check('nada berhenti saat panel notifikasi dibuka', await silent(8));
+  check('notifikasinya tetap ada', !!shown('Terus satu'));
+  shot('terus-2-panel');
+  sh('cmd statusbar collapse');
+
+  // 2. Selesai atau Tunda di dalam aplikasi memakai native.dismiss.
+  app = await open();
+  when = await save(app, 'Terus dua', 0.4);
+  hit = await delay('Terus dua', when);
+  check('nada berbunyi saat aplikasi terbuka', hit && await until(() => playing(), 8, 300));
+  await wait(1500);
+  shot('terus-3-aplikasi');
+  const pressed = await app.run(`(() => { const b = [...document.querySelectorAll('.alert button')].find((x) => x.textContent.trim() === 'Selesai'); b?.click(); return !!b; })()`);
+  check('nada berhenti saat menekan Selesai di aplikasi', pressed && await silent(8), pressed ? '' : 'tombolnya tidak ada');
+  check('notifikasinya ikut hilang', await until(() => !shown('Terus dua'), 8));
+
+  // 3. Batas waktu, dipersingkat menjadi 1 menit supaya cepat diuji.
+  when = await app.run(`(async () => { const at = Date.now() + 15000;
+    await Capacitor.Plugins.LocalNotifications.schedule({ notifications: [{ id: 77, title: 'Uji batas', body: 'Satu menit', channelId: 'nada-lonceng_terus', smallIcon: 'ic_pengingat', bunyiTerus: 1, extra: {}, schedule: { at: new Date(at).toISOString(), allowWhileIdle: true } }] });
+    return at; })()`);
+  await sleepPhone(app);
+  hit = await delay('Uji batas', when);
+  check('nada masih berbunyi sebelum batasnya', hit && await until(() => playing(), 8, 300) && await listen(35));
+  const stopped = await silent(60);
+  const lasted = (deviceNow() - when) / 1000;
+  check('nada berhenti sendiri di batas waktu', stopped && lasted > 50 && lasted < 85, `setelah ${lasted.toFixed(0)} detik`);
+  await wait(8000);
+  check('nada tidak menyala lagi', !playing());
+  check('notifikasinya tetap ada setelah batas waktu', !!shown('Uji batas'));
+  await wakePhone();
+
+  // 4. Setelah semua itu, pengingat berikutnya tetap harus berbunyi.
+  app = await open();
+  when = await app.run(`import('/js/native.js').then(async (m) => { await m.test(); return Date.now() + 10000; })`);
+  await sleepPhone(app);
+  hit = await delay('Tes pengingat', when);
+  check('pengingat berikutnya tetap berbunyi', hit && await until(() => playing(), 8, 300));
+  await wakePhone();
+}
+
 async function tap(text) {
   const box = await until(() => {
     sh('uiautomator dump /sdcard/ui.xml');
@@ -292,7 +383,7 @@ async function main() {
 
 try {
   adb('install', '-r', '-g', apk);
-  await ({ ulang: repeated, resmi: official }[mode] ?? main)();
+  await ({ ulang: repeated, terus: endless, resmi: official }[mode] ?? main)();
 } catch (err) {
   check('uji selesai dijalankan', false, err.stack);
   try { shot('gagal'); } catch { /* layar tidak bisa diambil */ }

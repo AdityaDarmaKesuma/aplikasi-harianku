@@ -280,8 +280,7 @@ function soundList(current) {
 function settingsView(now) {
   const perm = remind.permission();
   const { settings } = db.state;
-  const repeats = native.isNative ? db.REPEATS.filter(Boolean) : db.REPEATS;
-  const repeat = native.isNative ? settings.repeat || native.MAX_REPEAT : settings.repeat;
+  const { repeat } = settings;
   return [
     band(now, 'Pengaturan', 'Nada, tampilan, dan backup'),
     h('div', { class: 'body' }, h('section', { class: 'card' }, h('h2', {}, 'Notifikasi'), h('p', {}, (native.isNative ? NATIVE_NOTIF_TEXT : NOTIF_TEXT)[perm]),
@@ -293,8 +292,8 @@ function settingsView(now) {
     h('section', { class: 'card' }, h('h2', {}, 'Nada pengingat'), soundList(settings.sound)),
     settings.sound !== 'senyap' && h('section', { class: 'card' }, h('h2', {}, 'Ulangi nada'),
       h('p', {}, repeat ? `Nada diputar ${repeat} kali setiap pengingat berbunyi, atau berhenti saat kamu menekan Selesai atau Tunda.`
-        : `Nada terus berbunyi sampai kamu menekan Selesai atau Tunda, paling lama ${sound.MAX_MINUTES} menit.`),
-      choice('Ulangi nada', repeats.map((n) => [String(n), REPEAT_LABEL[n]]), String(repeat), (v) => { sound.stop(); db.update((s) => { s.settings.repeat = Number(v); }); })),
+        : `Nada terus berbunyi sampai kamu menekan Selesai atau Tunda${native.isNative ? ', atau membuka panel notifikasi' : ''}. Paling lama ${sound.MAX_MINUTES} menit.`),
+      choice('Ulangi nada', db.REPEATS.map((n) => [String(n), REPEAT_LABEL[n]]), String(repeat), (v) => { sound.stop(); db.update((s) => { s.settings.repeat = Number(v); }); })),
     h('section', { class: 'card' }, h('h2', {}, 'Tampilan'),
       choice('Tema', [['auto', 'Ikuti HP'], ['light', 'Terang'], ['dark', 'Gelap']], settings.theme, (v) => db.update((s) => { s.settings.theme = v; }))),
     h('section', { class: 'card' }, h('h2', {}, 'Backup'),

@@ -1,5 +1,5 @@
 diff --git a/node_modules/@capacitor/local-notifications/android/src/main/kotlin/com/capacitorjs/plugins/localnotifications/LocalNotificationManager.kt b/node_modules/@capacitor/local-notifications/android/src/main/kotlin/com/capacitorjs/plugins/localnotifications/LocalNotificationManager.kt
-index a8fc0f7..6d0f713 100644
+index a8fc0f7..6eb522f 100644
 --- a/node_modules/@capacitor/local-notifications/android/src/main/kotlin/com/capacitorjs/plugins/localnotifications/LocalNotificationManager.kt
 +++ b/node_modules/@capacitor/local-notifications/android/src/main/kotlin/com/capacitorjs/plugins/localnotifications/LocalNotificationManager.kt
 @@ -194,6 +194,8 @@ class LocalNotificationManager(
@@ -11,3 +11,92 @@ index a8fc0f7..6d0f713 100644
  
          mBuilder.setSmallIcon(localNotification.resolveSmallIcon(context, getDefaultSmallIcon(context)))
          mBuilder.setLargeIcon(localNotification.resolveLargeIcon(context))
+@@ -210,6 +212,9 @@ class LocalNotificationManager(
+ 
+         createActionIntents(localNotification, mBuilder)
+         val buildNotification = mBuilder.build()
++        // Harianku: ulangi nada dan getar sampai notifikasinya ditangani, paling lama sekian menit.
++        val ringMinutes = TimedNotificationPublisher.ringMinutes(localNotification.source)
++        if (ringMinutes > 0) buildNotification.flags = buildNotification.flags or Notification.FLAG_INSISTENT
+         // A one-shot `at` already in the past (isTriggered()) fires immediately
+         // instead of going through AlarmManager for a moment that's already gone —
+         // matching the legacy plugin, which fires it in-process right away rather
+@@ -228,7 +233,10 @@ class LocalNotificationManager(
+                 LocalNotificationsPlugin.fireReceived(notificationJson)
+             } catch (e: JSONException) {
+             }
+-            localNotification.id?.let { notificationManager.notify(it, buildNotification) }
++            localNotification.id?.let {
++                notificationManager.notify(it, buildNotification)
++                TimedNotificationPublisher.silenceLater(context, it, ringMinutes)
++            }
+         }
+     }
+ 
+diff --git a/node_modules/@capacitor/local-notifications/android/src/main/kotlin/com/capacitorjs/plugins/localnotifications/TimedNotificationPublisher.kt b/node_modules/@capacitor/local-notifications/android/src/main/kotlin/com/capacitorjs/plugins/localnotifications/TimedNotificationPublisher.kt
+index f1fb312..176e0c5 100644
+--- a/node_modules/@capacitor/local-notifications/android/src/main/kotlin/com/capacitorjs/plugins/localnotifications/TimedNotificationPublisher.kt
++++ b/node_modules/@capacitor/local-notifications/android/src/main/kotlin/com/capacitorjs/plugins/localnotifications/TimedNotificationPublisher.kt
+@@ -20,6 +20,10 @@ class TimedNotificationPublisher : BroadcastReceiver() {
+ 
+     override fun onReceive(context: Context, intent: Intent) {
+         val notificationManager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
++        if (intent.hasExtra(SILENCE_KEY)) {
++            silence(notificationManager, intent.getIntExtra(SILENCE_KEY, 0))
++            return
++        }
+ 
+         val notification: Notification? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+             intent.getParcelableExtra(NOTIFICATION_KEY, Notification::class.java)
+@@ -39,6 +43,7 @@ class TimedNotificationPublisher : BroadcastReceiver() {
+         val notificationJson = storage.getSavedNotificationAsJSObject(id.toString())
+         LocalNotificationsPlugin.fireReceived(notificationJson)
+         notificationManager.notify(id, notification)
++        silenceLater(context, id, ringMinutes(notificationJson?.toString()))
+         rescheduleNotificationIfNeeded(context, intent, id)
+         // The notification's record stays in storage after firing (matching the
+         // legacy plugin) so a triggered notification's full data — sound, extra,
+@@ -86,6 +91,43 @@ class TimedNotificationPublisher : BroadcastReceiver() {
+     }
+ 
+     companion object {
++        private const val SILENCE_KEY = "NotificationPublisher.silence"
++
++        /** Harianku: lama nada boleh berulang, dari kolom "bunyiTerus". 0 = nada diputar sekali. */
++        fun ringMinutes(source: String?): Int = try {
++            org.json.JSONObject(source ?: "{}").optInt("bunyiTerus", 0)
++        } catch (e: org.json.JSONException) {
++            0
++        }
++
++        /**
++         * Memasang alarm yang menghentikan nada. Kode permintaannya sengaja sama dengan alarm
++         * pengingatnya, jadi ikut terganti kalau pengingat itu dijadwalkan ulang.
++         */
++        fun silenceLater(context: Context, id: Int, minutes: Int) {
++            if (minutes <= 0) return
++            val intent = Intent(context, TimedNotificationPublisher::class.java).putExtra(SILENCE_KEY, id)
++            var flags = PendingIntent.FLAG_CANCEL_CURRENT
++            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) flags = flags or PendingIntent.FLAG_MUTABLE
++            val pendingIntent = PendingIntent.getBroadcast(context, id, intent, flags)
++            val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
++            val at = System.currentTimeMillis() + minutes * 60_000L
++            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager.canScheduleExactAlarms()) {
++                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pendingIntent)
++            } else {
++                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pendingIntent)
++            }
++        }
++
++        /**
++         * Menampilkan ulang notifikasi yang sama persis. Android menganggapnya pembaruan tanpa suara
++         * dan menghentikan nada yang berulang, sedangkan notifikasinya tetap ada.
++         */
++        private fun silence(notificationManager: NotificationManager, id: Int) {
++            val shown = notificationManager.activeNotifications.firstOrNull { it.id == id && it.tag == null } ?: return
++            notificationManager.notify(id, shown.notification)
++        }
++
+         const val NOTIFICATION_KEY = "NotificationPublisher.notification"
+         const val CRON_KEY = "NotificationPublisher.cron"
+     }
