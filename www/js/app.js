@@ -3,6 +3,7 @@ import * as db from './store.js';
 import * as sound from './sound.js';
 import * as remind from './reminders.js';
 import * as sky from './sky.js';
+import * as native from './native.js';
 import { icon, iconFor, svg } from './icons.js';
 
 const $ = (id) => document.getElementById(id);
@@ -136,7 +137,7 @@ function notifCard() {
   if (perm !== 'default' || db.state.settings.hideNotifCard || !db.state.items.length) return null;
   return h('section', { class: 'card' },
     h('p', {}, h('strong', {}, 'Aktifkan notifikasi supaya jadwalmu tidak terlewat.'),
-      ' Di versi web, pengingat berbunyi selama halaman ini terbuka.'),
+      native.isNative ? ' Pengingat tetap berbunyi walaupun aplikasinya ditutup.' : ' Di versi web, pengingat berbunyi selama halaman ini terbuka.'),
     h('div', { class: 'actions' },
       h('button', { type: 'button', class: 'btn primary', 'data-fk': 'notif-on', onclick: enableNotif }, 'Aktifkan'),
       h('button', { type: 'button', class: 'btn', 'data-fk': 'notif-no', onclick: () => db.update((s) => { s.settings.hideNotifCard = true; }) }, 'Nanti saja')));
@@ -221,6 +222,29 @@ const NOTIF_TEXT = {
   unsupported: 'Browser ini tidak mendukung notifikasi. Pengingat tetap muncul di dalam halaman ini.',
 };
 
+const NATIVE_NOTIF_TEXT = {
+  granted: 'Pengingat aktif dan tetap berbunyi walaupun aplikasinya ditutup. Tes akan muncul 10 detik setelah ditekan, jadi kamu sempat mengunci layar.',
+  default: 'Izinkan notifikasi supaya pengingat bisa berbunyi walaupun aplikasinya ditutup.',
+  denied: 'Notifikasi diblokir. Buka info aplikasi, pilih Notifikasi, lalu izinkan.',
+};
+
+const openSetting = (name) => () => native.openSetting(name).catch(() => toast('Halaman ini tidak bisa dibuka. Cari lewat Pengaturan HP.'));
+
+/** Panduan supaya HP tidak menghentikan pengingat. Hanya di APK. */
+function deviceCard() {
+  if (!native.isNative) return null;
+  const free = native.deviceInfo().bebasBaterai;
+  const strict = native.needsAutostart();
+  if (free && !strict) return null;
+  return h('section', { class: 'card' }, h('h2', {}, 'Supaya tidak dihentikan HP'),
+    h('p', {}, free ? 'Harianku sudah boleh berjalan di latar belakang.' : 'Penghemat baterai bisa menunda pengingat. Izinkan Harianku berjalan di latar belakang.'),
+    strict && h('p', {}, 'Di HP merek ini, nyalakan juga Mulai otomatis (Autostart) untuk Harianku. Lalu di info aplikasi, atur Penghemat baterai ke Tanpa batasan.'),
+    h('div', { class: 'actions' },
+      !free && h('button', { type: 'button', class: 'btn primary', 'data-fk': 'baterai', onclick: openSetting('izinkanBaterai') }, 'Izinkan'),
+      strict && h('button', { type: 'button', class: 'btn', 'data-fk': 'autostart', onclick: openSetting('mulaiOtomatis') }, 'Mulai otomatis'),
+      strict && h('button', { type: 'button', class: 'btn', 'data-fk': 'info-app', onclick: openSetting('infoAplikasi') }, 'Info aplikasi')));
+}
+
 function choice(name, options, current, onpick) {
   return h('div', { class: 'segment', role: 'radiogroup', 'aria-label': name }, options.map(([value, label]) => {
     const input = h('input', { type: 'radio', name, value, 'data-fk': `${name}-${value}`, onchange: () => onpick(value) });
@@ -256,21 +280,25 @@ function soundList(current) {
 function settingsView(now) {
   const perm = remind.permission();
   const { settings } = db.state;
+  const repeats = native.isNative ? db.REPEATS.filter(Boolean) : db.REPEATS;
+  const repeat = native.isNative ? settings.repeat || native.MAX_REPEAT : settings.repeat;
   return [
     band(now, 'Pengaturan', 'Nada, tampilan, dan backup'),
-    h('div', { class: 'body' }, h('section', { class: 'card' }, h('h2', {}, 'Notifikasi'), h('p', {}, NOTIF_TEXT[perm]),
+    h('div', { class: 'body' }, h('section', { class: 'card' }, h('h2', {}, 'Notifikasi'), h('p', {}, (native.isNative ? NATIVE_NOTIF_TEXT : NOTIF_TEXT)[perm]),
       h('div', { class: 'actions' },
         perm === 'default' && h('button', { type: 'button', class: 'btn primary', 'data-fk': 'notif-on', onclick: enableNotif }, 'Aktifkan notifikasi'),
-        h('button', { type: 'button', class: 'btn', 'data-fk': 'test', onclick: testNotif }, 'Tes notifikasi'))),
+        h('button', { type: 'button', class: 'btn', 'data-fk': 'test', onclick: testNotif }, 'Tes notifikasi'),
+        native.isNative && perm === 'denied' && h('button', { type: 'button', class: 'btn primary', 'data-fk': 'info-notif', onclick: openSetting('infoAplikasi') }, 'Info aplikasi'))),
+    deviceCard(),
     h('section', { class: 'card' }, h('h2', {}, 'Nada pengingat'), soundList(settings.sound)),
     settings.sound !== 'senyap' && h('section', { class: 'card' }, h('h2', {}, 'Ulangi nada'),
-      h('p', {}, settings.repeat ? `Nada diputar ${settings.repeat} kali setiap pengingat berbunyi, atau berhenti saat kamu menekan Selesai atau Tunda.`
+      h('p', {}, repeat ? `Nada diputar ${repeat} kali setiap pengingat berbunyi, atau berhenti saat kamu menekan Selesai atau Tunda.`
         : `Nada terus berbunyi sampai kamu menekan Selesai atau Tunda, paling lama ${sound.MAX_MINUTES} menit.`),
-      choice('Ulangi nada', db.REPEATS.map((n) => [String(n), REPEAT_LABEL[n]]), String(settings.repeat), (v) => { sound.stop(); db.update((s) => { s.settings.repeat = Number(v); }); })),
+      choice('Ulangi nada', repeats.map((n) => [String(n), REPEAT_LABEL[n]]), String(repeat), (v) => { sound.stop(); db.update((s) => { s.settings.repeat = Number(v); }); })),
     h('section', { class: 'card' }, h('h2', {}, 'Tampilan'),
       choice('Tema', [['auto', 'Ikuti HP'], ['light', 'Terang'], ['dark', 'Gelap']], settings.theme, (v) => db.update((s) => { s.settings.theme = v; }))),
     h('section', { class: 'card' }, h('h2', {}, 'Backup'),
-      h('p', {}, 'Jadwalmu hanya tersimpan di perangkat ini. Unduh backup sebelum ganti HP atau menghapus data browser.'),
+      h('p', {}, `Jadwalmu hanya tersimpan di perangkat ini. Unduh backup sebelum ganti HP atau menghapus ${native.isNative ? 'aplikasi' : 'data browser'}.`),
       h('div', { class: 'actions' },
         h('button', { type: 'button', class: 'btn', 'data-fk': 'export', onclick: exportFile }, 'Unduh backup'),
         h('button', { type: 'button', class: 'btn', 'data-fk': 'import', onclick: () => $('file').click() }, 'Pulihkan backup')))),
@@ -280,7 +308,7 @@ function settingsView(now) {
 async function enableNotif() {
   const perm = await remind.askPermission();
   render();
-  toast({ granted: 'Notifikasi aktif', denied: 'Notifikasi diblokir oleh browser', unsupported: 'Browser ini tidak mendukung notifikasi', default: 'Notifikasi belum diizinkan' }[perm]);
+  toast({ granted: 'Notifikasi aktif', denied: native.isNative ? 'Notifikasi belum diizinkan' : 'Notifikasi diblokir oleh browser', unsupported: 'Browser ini tidak mendukung notifikasi', default: 'Notifikasi belum diizinkan' }[perm]);
 }
 
 async function testNotif() {
@@ -289,13 +317,16 @@ async function testNotif() {
   await sound.whenReady();
   const shown = await remind.test();
   render();
+  if (native.isNative) { toast(shown ? 'Tes muncul 10 detik lagi. Coba kunci layarnya.' : 'Notifikasi belum diizinkan'); return; }
   toast(shown ? 'Notifikasi tes dikirim' : 'Nada tetap bunyi, tapi notifikasi belum diizinkan',
     sound.playing() && { label: 'Hentikan nada', run: sound.stop });
 }
 
 function exportFile() {
+  const name = `harianku-${S.keyOf(new Date())}.json`;
+  if (native.isNative) { native.shareFile(name, db.exportData()).catch(() => {}); return; } // ditolak juga saat pilihan berbagi ditutup
   const url = URL.createObjectURL(new Blob([db.exportData()], { type: 'application/json' }));
-  h('a', { href: url, download: `harianku-${S.keyOf(new Date())}.json` }).click();
+  h('a', { href: url, download: name }).click();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
   toast('Backup diunduh');
 }
@@ -445,6 +476,7 @@ function closeAlert(id, key) {
 function act(action, id, key) {
   sound.stop();
   closeAlert(id, key);
+  if (native.isNative) native.dismiss(id, key).catch(() => {});
   if (!db.state.items.some((i) => i.id === id)) return;
   if (action === 'done') { db.setDone(id, key, true); toast('Ditandai selesai'); }
   if (action === 'snooze') { remind.snooze(id, key); toast(`Diingatkan lagi ${remind.SNOOZE_MINUTES} menit lagi`); }
@@ -468,11 +500,15 @@ const VIEWS = { '#hari-ini': todayView, '#semua': allView, '#pengaturan': settin
 const route = () => (VIEWS[location.hash] ? location.hash : '#hari-ini');
 
 const darkQuery = matchMedia('(prefers-color-scheme: dark)');
+let paintedTheme = null;
 function applyTheme() {
   const { theme } = db.state.settings;
   const t = theme === 'auto' ? (darkQuery.matches ? 'dark' : 'light') : theme;
   document.documentElement.dataset.theme = t;
-  document.querySelector('meta[name=theme-color]').content = sky.skyAt(hourOf(S.timeOf(new Date()))).top;
+  const { top } = sky.skyAt(hourOf(S.timeOf(new Date())));
+  document.querySelector('meta[name=theme-color]').content = top;
+  document.documentElement.style.setProperty('--bar', top);
+  if (t !== paintedTheme) { paintedTheme = t; native.paintBars(t); }
 }
 darkQuery.addEventListener('change', applyTheme);
 
@@ -501,6 +537,7 @@ function tick() {
 }
 
 db.onChange(render);
+db.onChange(native.sync);
 sound.onState(() => {
   document.body.classList.toggle('ringing', sound.playing() !== null);
   if (route() === '#pengaturan') render();
@@ -508,7 +545,7 @@ sound.onState(() => {
 window.addEventListener('hashchange', () => { if (!$('alerts').children.length) sound.stop(); render(); scrollTo(0, 0); });
 for (const type of ['pointerdown', 'keydown']) document.addEventListener(type, sound.unlock, { passive: true });
 
-if ('serviceWorker' in navigator) {
+if ('serviceWorker' in navigator && !native.isNative) {
   navigator.serviceWorker.register('sw.js').catch(() => {});
   navigator.serviceWorker.addEventListener('message', (e) => {
     if (e.data?.type === 'notif' && e.data.id) act(e.data.action, e.data.id, e.data.key);
@@ -524,3 +561,15 @@ if (params.has('aksi')) {
 }
 remind.startTicker(tick);
 tick();
+native.start({
+  onAction: act,
+  onChange: render,
+  /** Tombol Kembali. Mengembalikan false kalau sudah di halaman utama. */
+  onBack() {
+    const dialog = document.querySelector('dialog[open]');
+    if (dialog) { closeDialog(dialog); return true; }
+    if (route() === '#hari-ini') return false;
+    location.hash = '#hari-ini';
+    return true;
+  },
+}).catch((err) => console.error('Gagal memulai bagian Android', err));

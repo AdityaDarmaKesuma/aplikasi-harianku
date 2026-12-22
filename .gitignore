@@ -2,3 +2,5 @@ node_modules/
 .vercel/
 .claude/
 .env*
+hasil-uji/
+*.apk

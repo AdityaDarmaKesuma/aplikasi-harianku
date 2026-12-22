@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Harianku</string>
+    <string name="title_activity_main">Harianku</string>
+    <string name="package_name">site.adityadarma.harianku</string>
+    <string name="custom_url_scheme">site.adityadarma.harianku</string>
+</resources>

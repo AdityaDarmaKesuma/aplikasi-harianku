@@ -1,0 +1,87 @@
+name: APK percobaan
+
+on:
+  push:
+    branches: [main, versi-apk]
+    paths-ignore: ['**.md', 'docs/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  buat:
+    name: Buat APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - run: npm ci
+      - run: npm test
+      - run: npx cap sync android
+      - name: Buat APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --console=plain 2>&1 | tee ../gradle.log || {
+            sed -n '/What went wrong/,/Try:/p;/error:/p' ../gradle.log | head -60 | sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g;s/^/::error title=Gradle::/'
+            exit 1
+          }
+          cp app/build/outputs/apk/debug/app-debug.apk ../Harianku-uji.apk
+          ls -l ../Harianku-uji.apk
+        shell: bash -eo pipefail {0}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Harianku-uji
+          path: Harianku-uji.apk
+
+  uji:
+    name: Uji di Android 16
+    needs: buat
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v8
+        with:
+          name: Harianku-uji
+      - name: Nyalakan emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          SDK="$ANDROID_HOME"
+          echo "$SDK/platform-tools" >> "$GITHUB_PATH"
+          PATH="$SDK/cmdline-tools/latest/bin:$SDK/platform-tools:$SDK/emulator:$PATH"
+          IMAGE='system-images;android-36;google_apis;x86_64'
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager --install emulator platform-tools "$IMAGE" > /dev/null
+          echo no | avdmanager create avd -n hp -k "$IMAGE" -d pixel_6
+          nohup emulator -avd hp -no-window -no-snapshot -no-boot-anim -gpu swiftshader_indirect -memory 4096 > emulator.log 2>&1 &
+          timeout 400 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+      - name: Uji pengingat
+        run: node tests/android.mjs Harianku-uji.apk
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: hasil-uji
+          path: |
+            hasil-uji
+            emulator.log
