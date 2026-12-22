@@ -14,10 +14,14 @@ const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
 const shot = (name) => writeFileSync(`${shots}/${name}.png`, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 64e6 }));
 
 let failed = 0;
+const results = [];
+/** GitHub hanya menampilkan 10 catatan per langkah, jadi semuanya digabung menjadi satu. */
+const report = (level, text) => process.env.CI && console.log(`::${level} title=Uji Android::${text.replace(/%/g, '%25').replace(/\r?\n/g, '%0A')}`);
 function check(name, ok, detail = '') {
   if (!ok) failed += 1;
   const text = `${ok ? 'LOLOS' : 'GAGAL'}: ${name}${detail === '' ? '' : ` (${detail})`}`;
-  console.log(process.env.CI ? `::${ok ? 'notice' : 'error'} title=Uji Android::${text.replace(/%/g, '%25').replace(/\r?\n/g, '%0A')}` : text);
+  console.log(text);
+  results.push(text);
 }
 async function until(fn, seconds, every = 1000) {
   const end = Date.now() + seconds * 1000;
@@ -85,12 +89,16 @@ async function delay(title, when) {
   const record = await until(() => shown(title), (when - deviceNow()) / 1000 + 45);
   return record ? { late: (deviceNow() - when) / 1000, record } : null;
 }
+/** Pemutar suara notifikasi yang sedang aktif, atau undefined. */
+const playing = () => sh('dumpsys audio').split('\n').find((l) => /usage=USAGE_NOTIFICATION/.test(l) && /state:started/.test(l))?.trim();
 async function kill() {
   sh('input keyevent KEYCODE_HOME');
   await wait(3000);
-  sh(`am kill ${APP}`);
-  await until(() => !sh(`pidof ${APP}`).trim(), 10);
-  return !sh(`pidof ${APP}`).trim();
+  // Sama seperti saat Android kehabisan memori: prosesnya mati, alarmnya tetap ada.
+  const dead = () => !sh(`pidof ${APP}`).trim();
+  await until(() => { if (!dead()) sh(`run-as ${APP} kill -9 $(pidof ${APP})`); return dead(); }, 15);
+  await wait(2000);
+  return dead();
 }
 
 try {
@@ -122,11 +130,19 @@ try {
   check('HP masuk mode tidur', /forced in to deep idle|Now forced/i.test(sh('dumpsys deviceidle force-idle')));
   let hit = await delay('Minum obat', when);
   check('pengingat muncul saat aplikasi ditutup dan HP tidur', hit && hit.late < 20, hit ? `terlambat ${hit.late.toFixed(1)} detik` : 'tidak muncul');
+  const sounding = await until(() => playing(), 8, 500);
   const channel = sh('dumpsys notification --noredact').match(/NotificationChannel\{mId='nada-[^\n]*/)?.[0] ?? '';
   check('nada yang dipasang benar', /raw\/lonceng_5/.test(channel), channel.match(/mId='[^']*'|mSound=[^,]*/g)?.join(' '));
-  const audio = sh('dumpsys audio').split('\n').filter((l) => /USAGE_NOTIFICATION/.test(l) && /state:started/.test(l));
-  console.log('Suara yang sedang diputar:', audio.join('\n') || '(tidak terlihat)');
-  check('nada sedang diputar', audio.length > 0);
+  check('nada sedang diputar', sounding, sounding || 'tidak terlihat');
+  if (!sounding) {
+    const grep = (cmd, re, n) => sh(cmd).split('\n').filter((l) => re.test(l)).slice(-n).join('\n');
+    report('warning', [
+      grep('dumpsys audio', /AudioPlaybackConfiguration|player piid|event:.*(started|released)/, 25),
+      grep('dumpsys audio', /STREAM_NOTIFICATION|STREAM_RING|streamVolume|Ringer mode|ringer/i, 14),
+      grep('logcat -d', /lonceng|NotificationPlayer|RingtonePlayer|NotifAttention|MediaPlayer/i, 30),
+      grep('dumpsys notification --noredact', /mSoundNotificationKey|mDisableNotificationEffects|mInterruptionFilter|mZenMode=|muted/i, 12),
+    ].join('\n---\n').slice(0, 12000));
+  }
   sh('dumpsys deviceidle unforce');
   sh('dumpsys battery reset');
 
@@ -182,4 +198,5 @@ try {
   try { shot('gagal'); } catch { /* layar tidak bisa diambil */ }
 }
 writeFileSync(`${shots}/logcat.txt`, sh('logcat -d -t 4000'));
+report(failed ? 'error' : 'notice', results.join('\n'));
 process.exit(failed ? 1 : 0);
