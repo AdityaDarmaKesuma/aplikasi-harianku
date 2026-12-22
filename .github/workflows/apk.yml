@@ -49,8 +49,12 @@ jobs:
           path: Harianku-uji.apk
 
   uji:
-    name: Uji di Android 16
+    name: Uji di Android 16 (${{ matrix.bagian }})
     needs: buat
+    strategy:
+      fail-fast: false
+      matrix:
+        bagian: [utama, ulang]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -86,11 +90,32 @@ jobs:
           adb shell settings put global window_animation_scale 0
           adb shell settings put global transition_animation_scale 0
       - name: Uji pengingat
-        run: node tests/android.mjs Harianku-uji.apk
+        run: node tests/android.mjs Harianku-uji.apk ${{ matrix.bagian }}
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: hasil-uji
+          name: hasil-uji-${{ matrix.bagian }}
           path: |
             hasil-uji
             emulator.log
+
+  terbit:
+    name: Terbitkan APK percobaan
+    needs: uji
+    # Hanya kalau ujinya lolos dan pesan commit memuat [terbit].
+    if: contains(github.event.head_commit.message, '[terbit]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: Harianku-uji
+      - run: |
+          if gh release view uji > /dev/null 2>&1; then gh release delete uji --yes --cleanup-tag; fi
+          gh release create uji Harianku-uji.apk --prerelease --target "$GITHUB_SHA" --title 'Harianku versi percobaan' --notes-file docs/pasang-android.md

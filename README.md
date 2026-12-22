@@ -72,16 +72,11 @@ Setelah itu, setiap perubahan yang di-push ke branch `main` akan terpasang otoma
 
 Di versi APK, pengingat dititipkan ke alarm Android, jadi tetap berbunyi saat aplikasinya ditutup, layar terkunci, atau HP dinyalakan ulang. Tampilan dan kodenya sama dengan versi web.
 
-APK dibuat otomatis oleh GitHub Actions setiap ada perubahan:
+**[Unduh APK](https://github.com/AdityaDarmaKesuma/aplikasi-harianku/releases/tag/uji)** · **[Tutorial pemasangan](docs/pasang-android.md)**, termasuk pengaturan khusus Xiaomi, Oppo, dan Vivo.
 
-1. Buka tab **Actions**, lalu pilih **APK percobaan** yang paling atas dan bertanda centang.
-2. Di bagian **Artifacts**, unduh **Harianku-uji**. Kamu harus masuk ke akun GitHub.
-3. Ekstrak file ZIP-nya, lalu pindahkan `Harianku-uji.apk` ke HP dan pasang.
-4. Buka aplikasinya, lalu izinkan notifikasi.
+Nada mengikuti volume notifikasi HP dan tidak berbunyi saat mode senyap.
 
-Di Xiaomi, Oppo, Vivo, dan beberapa merek lain, ikuti juga petunjuk **Supaya tidak dihentikan HP** di halaman Pengaturan. Nada mengikuti volume notifikasi HP dan tidak berbunyi saat mode senyap.
-
-APK percobaan memakai ID dan kunci sendiri (`android/app/uji.keystore`, sengaja dibagikan), jadi terpasang terpisah dari versi resmi nanti.
+APK dibuat dan diuji oleh GitHub Actions (`.github/workflows/apk.yml`). APK percobaan memakai ID dan kunci sendiri (`android/app/uji.keystore`, sengaja dibagikan), jadi terpasang terpisah dari versi resmi nanti.
 
 Kalau nada di `www/js/sound.js` diubah, jalankan `node tools/buat-nada.mjs` untuk memperbarui file suaranya.
 

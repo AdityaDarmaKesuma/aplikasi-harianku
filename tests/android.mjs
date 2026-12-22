@@ -1,10 +1,11 @@
-// Uji pengingat di Android sungguhan atau emulator: node tests/android.mjs <file.apk>
+// Uji pengingat di Android sungguhan atau emulator: node tests/android.mjs <file.apk> [ulang]
+// "ulang" membunyikan pengingat dan menekan tombol Kembali berkali-kali, untuk mencari masalah yang kadang muncul.
 // Aplikasinya dimatikan dulu, jadi yang diuji adalah alarm Android, bukan halamannya.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 
 const APP = 'site.adityadarma.harianku.uji';
-const [apk] = process.argv.slice(2);
+const [apk, mode = 'utama'] = process.argv.slice(2);
 const shots = 'hasil-uji';
 mkdirSync(shots, { recursive: true });
 
@@ -110,8 +111,49 @@ async function kill() {
   return dead();
 }
 
-try {
-  adb('install', '-r', '-g', apk);
+const wake = async () => { sh('input keyevent KEYCODE_WAKEUP'); sh('wm dismiss-keyguard'); await wait(1000); };
+/** Tekan Kembali dari Pengaturan. Kalau gagal, catat jendela mana yang menerima tombolnya. */
+async function pressBack(app) {
+  await app.run(`location.hash = '#pengaturan'`);
+  await wait(1200);
+  const focus = grep('dumpsys window', /mCurrentFocus|mFocusedApp/, 2);
+  sh('input keyevent KEYCODE_BACK');
+  const ok = await until(() => app.run(`location.hash === '#hari-ini'`), 6, 300);
+  if (!ok) details.push(`Kembali gagal. Fokus: ${focus} | sekarang: ${grep('dumpsys window', /mCurrentFocus/, 1)}`);
+  return ok;
+}
+
+async function repeated() {
+  let app = await open();
+  let back = 0;
+  for (let i = 0; i < 8; i++) if (await pressBack(app)) back += 1;
+  check('tombol Kembali, 8 kali', back === 8, `${back} berhasil`);
+  details.push('Awal:', soundFacts());
+  const TIMES = 12;
+  let seen = 0;
+  let heard = 0;
+  for (let i = 1; i <= TIMES; i++) {
+    const asleep = i % 2 === 1;
+    sh('logcat -b events -c');
+    const when = await app.run(`import('/js/native.js').then(async (m) => { await m.test(); return Date.now() + 10000; })`);
+    app.close();
+    const dead = await kill();
+    if (asleep) { sh('input keyevent KEYCODE_SLEEP'); sh('dumpsys battery unplug'); sh('dumpsys deviceidle force-idle'); }
+    const hit = await delay('Tes pengingat', when);
+    const sound = hit && await until(() => playing(), 6, 300);
+    if (hit) seen += 1;
+    if (sound) heard += 1;
+    details.push(`${i}. ${asleep ? 'tidur' : 'layar hidup'}, mati=${dead}, muncul=${hit ? `${hit.late.toFixed(1)}s` : 'TIDAK'}, nada=${sound ? 'ya' : 'TIDAK'} ${grep('logcat -b events -d', /notification_alert.*harianku/, 1).replace(/.*notification_alert: /, '')}`);
+    if (!sound) details.push(soundFacts());
+    if (asleep) { sh('dumpsys deviceidle unforce'); sh('dumpsys battery reset'); await wake(); }
+    app = await open();
+  }
+  check(`pengingat muncul, ${TIMES} kali`, seen === TIMES, `${seen} muncul`);
+  check(`nada berbunyi, ${TIMES} kali`, heard === TIMES, `${heard} berbunyi`);
+  app.close();
+}
+
+async function main() {
   let app = await open();
   const web = JSON.parse(await app.run(`Capacitor.Plugins.SystemBars && import('/js/native.js').then(async (m) => JSON.stringify({
     izin: m.permission(), alarm: (await Capacitor.Plugins.LocalNotifications.checkExactNotificationSetting()).exact_alarm,
@@ -200,16 +242,19 @@ try {
   check('pengingat tetap muncul setelah HP dinyalakan ulang', hit && hit.late < 30, hit ? `terlambat ${hit.late.toFixed(1)} detik` : `tidak muncul, sisa waktu saat menyala ${left.toFixed(0)} detik`);
 
   // 4. Halaman pengaturan dan tombol Kembali.
-  sh('input keyevent KEYCODE_WAKEUP');
-  sh('wm dismiss-keyguard');
+  await wake();
   app = await open();
+  check('tombol Kembali pulang ke Hari ini', await pressBack(app));
   await app.run(`location.hash = '#pengaturan'`);
-  await wait(1500);
+  await wait(1200);
   shot('5-pengaturan');
-  sh('input keyevent KEYCODE_BACK');
-  check('tombol Kembali pulang ke Hari ini', await until(() => app.run(`location.hash === '#hari-ini'`), 8));
   check('tidak ada error setelah dibuka lagi', app.errors.length === 0, app.errors.join(' | '));
   app.close();
+}
+
+try {
+  adb('install', '-r', '-g', apk);
+  await (mode === 'ulang' ? repeated : main)();
 } catch (err) {
   check('uji selesai dijalankan', false, err.stack);
   try { shot('gagal'); } catch { /* layar tidak bisa diambil */ }
