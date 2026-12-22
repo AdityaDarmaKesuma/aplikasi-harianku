@@ -1,5 +1,6 @@
-// Uji pengingat di Android sungguhan atau emulator: node tests/android.mjs <file.apk> [ulang|terus|resmi]
+// Uji pengingat di Android sungguhan atau emulator: node tests/android.mjs <file.apk> [ulang|tumpuk|terus|resmi]
 // "ulang" membunyikan pengingat dan menekan tombol Kembali berkali-kali, untuk mencari masalah yang kadang muncul.
+// "tumpuk" membiarkan beberapa pengingat menumpuk, semuanya harus tetap berbunyi.
 // "terus" menguji pilihan nada "Sampai dimatikan".
 // "resmi" menguji APK resmi lewat layar, karena halamannya tidak bisa dibuka dari luar.
 // Aplikasinya dimatikan dulu, jadi yang diuji adalah alarm Android, bukan halamannya.
@@ -198,6 +199,34 @@ async function probe(app, label) {
 }
 const silent = (seconds) => until(() => !playing(), seconds, 500);
 
+/** Pengingat lama dibiarkan tampil. Android 16 pernah membungkam yang datang sesudahnya. */
+async function stacked() {
+  let app = await open();
+  const names = ['Tumpuk satu', 'Tumpuk dua', 'Tumpuk tiga', 'Tumpuk empat'];
+  const times = [];
+  for (const [i, name] of names.entries()) times.push(await save(app, name, 0.7 + i));
+  check('aplikasi benar-benar dimatikan', await sleepPhone(app));
+  let heard = 0;
+  for (const [i, name] of names.entries()) {
+    const hit = await delay(name, times[i]);
+    const sound = hit && await until(() => playing(), 8, 300);
+    if (sound) heard += 1;
+    details.push(`${name}: muncul=${hit ? `${hit.late.toFixed(1)}s` : 'TIDAK'} nada=${sound ? 'ya' : 'TIDAK'}`);
+    if (!sound) facts(name);
+    await silent(30);
+  }
+  check('semua pengingat yang menumpuk berbunyi', heard === names.length, `${heard} dari ${names.length}`);
+  check('semuanya masih tampil', names.every((n) => shown(n)));
+  await wakePhone();
+  sh('cmd statusbar expand-notifications');
+  await wait(2500);
+  shot('tumpuk-1-panel');
+  sh('cmd statusbar collapse');
+  app = await open();
+  check('tidak ada error di halaman', app.errors.length === 0, app.errors.join(' | '));
+  app.close();
+}
+
 async function endless() {
   let app = await open();
   await app.run(`Promise.all([import('/js/store.js'), import('/js/native.js')]).then(async ([db, n]) => { db.update((s) => { s.settings.repeat = 0; }); location.hash = '#pengaturan'; await n.sync(); })`);
@@ -237,7 +266,7 @@ async function endless() {
   facts('aplikasi terbuka');
   await wait(1500);
   shot('terus-3-aplikasi');
-  const pressed = await app.run(`(() => { const b = [...document.querySelectorAll('.alert button')].find((x) => x.textContent.trim() === 'Selesai'); b?.click(); return !!b; })()`);
+  const pressed = await app.run(`(() => { const b = [...document.querySelectorAll('.alert')].find((a) => a.textContent.includes('Terus dua'))?.querySelector('.btn.primary'); b?.click(); return !!b; })()`);
   check('nada berhenti saat menekan Selesai di aplikasi', pressed && await silent(8), pressed ? '' : 'tombolnya tidak ada');
   check('notifikasinya ikut hilang', await until(() => !shown('Terus dua'), 8));
   facts('setelah Selesai');
@@ -245,7 +274,7 @@ async function endless() {
 
   // 3. Batas waktu, dipersingkat menjadi 1 menit supaya cepat diuji.
   when = await app.run(`(async () => { const at = Date.now() + 15000;
-    await Capacitor.Plugins.LocalNotifications.schedule({ notifications: [{ id: 77, title: 'Uji batas', body: 'Satu menit', channelId: 'nada-lonceng_terus', smallIcon: 'ic_pengingat', bunyiTerus: 1, extra: {}, schedule: { at: new Date(at).toISOString(), allowWhileIdle: true } }] });
+    await Capacitor.Plugins.LocalNotifications.schedule({ notifications: [{ id: 77, title: 'Uji batas', body: 'Satu menit', channelId: 'nada-lonceng_terus', group: 'pengingat-77', smallIcon: 'ic_pengingat', bunyiTerus: 1, extra: {}, schedule: { at: new Date(at).toISOString(), allowWhileIdle: true } }] });
     return at; })()`);
   await sleepPhone(app);
   hit = await delay('Uji batas', when);
@@ -407,7 +436,7 @@ async function main() {
 
 try {
   adb('install', '-r', '-g', apk);
-  await ({ ulang: repeated, terus: endless, resmi: official }[mode] ?? main)();
+  await ({ ulang: repeated, tumpuk: stacked, terus: endless, resmi: official }[mode] ?? main)();
 } catch (err) {
   check('uji selesai dijalankan', false, err.stack);
   try { shot('gagal'); } catch { /* layar tidak bisa diambil */ }

@@ -52,17 +52,20 @@ async function dropOldChannels(current) {
 }
 
 /** bunyiTerus dibaca oleh tambahan kita di plugin notifikasi (folder patches). */
-const base = (channelId) => ({
-  channelId, smallIcon: 'ic_pengingat', iconColor: '#1763ad', ...(channelId.endsWith('_terus') && { bunyiTerus: MAX_MINUTES }),
+const base = (id, channelId) => ({
+  id, channelId,
+  // Android 16 membungkam pengingat baru yang tidak punya grup selama pengingat lama masih tampil.
+  group: `pengingat-${id}`,
+  smallIcon: 'ic_pengingat', iconColor: '#1763ad', ...(channelId.endsWith('_terus') && { bunyiTerus: MAX_MINUTES }),
 });
 
 function toNotification({ id, at, item, key }, channelId) {
   const schedule = { at: new Date(at).toISOString(), allowWhileIdle: true };
   if (!item) {
-    return { ...base(channelId), id, schedule, title: 'Buka Harianku sebentar', body: 'Supaya pengingat jadwalmu tetap berjalan.', extra: {} };
+    return { ...base(id, channelId), schedule, title: 'Buka Harianku sebentar', body: 'Supaya pengingat jadwalmu tetap berjalan.', extra: {} };
   }
   const body = [`Pukul ${showTime(item.time)}`, item.note].filter(Boolean).join('\n');
-  return { ...base(channelId), id, schedule, title: item.title, body, largeBody: body, actionTypeId: 'pengingat', extra: { id: item.id, key } };
+  return { ...base(id, channelId), schedule, title: item.title, body, largeBody: body, actionTypeId: 'pengingat', extra: { id: item.id, key } };
 }
 
 let known = null; // id -> isi alarm yang sudah dititipkan. Null = belum tahu, titipkan semuanya.
@@ -124,7 +127,7 @@ export async function test() {
   if (permissionNow !== 'granted') return false;
   await LocalNotifications.schedule({
     notifications: [{
-      ...base(await ensureChannel()), id: TEST_ID, title: 'Tes pengingat Harianku', body: 'Kalau ini muncul dan berbunyi, pengingatmu siap.',
+      ...base(TEST_ID, await ensureChannel()), title: 'Tes pengingat Harianku', body: 'Kalau ini muncul dan berbunyi, pengingatmu siap.',
       extra: {}, schedule: { at: new Date(Date.now() + TEST_DELAY).toISOString(), allowWhileIdle: true },
     }],
   });
