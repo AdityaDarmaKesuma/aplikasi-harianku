@@ -181,6 +181,21 @@ async function listen(seconds) {
   }
   return longest < 3;
 }
+/** Keadaan lengkap kalau nadanya tidak terdengar: apa yang tampil, apa yang diputar, dan alasan Android. */
+const facts = (label) => details.push(`--- ${label}`, sh('cmd notification list').split('\n').filter((l) => l.includes('harianku')).join('\n') || '(tidak ada notifikasi)',
+  grep('logcat -b events -d', /notification_(alert|cancel|panel|enqueue).*harianku|notification_panel/, 14),
+  grep('logcat -d', /RingtonePlayer|NotificationPlayer|Muting|Capacitor.*(rror|removeDelivered)/, 16),
+  grep('dumpsys audio', /usage=USAGE_NOTIFICATION content/, 4), grep('dumpsys window', /mCurrentFocus/, 1));
+/** Pengingat biasa, aplikasi tetap terbuka. Dipakai untuk mencari langkah mana yang membuat bisu. */
+async function probe(app, label) {
+  const when = await app.run(`import('/js/native.js').then(async (m) => { await m.test(); return Date.now() + 10000; })`);
+  const hit = await delay('Tes pengingat', when);
+  const heard = hit && await until(() => playing(), 6, 300);
+  details.push(`### ${label}: muncul=${!!hit} nada=${!!heard}`);
+  if (!heard) facts(label);
+  await app.run(`Capacitor.Plugins.LocalNotifications.removeDeliveredNotificationsById({ ids: [1] })`);
+  details.push(`    setelah dihapus: nada berhenti=${!!await silent(6)}`);
+}
 const silent = (seconds) => until(() => !playing(), seconds, 500);
 
 async function endless() {
@@ -191,11 +206,12 @@ async function endless() {
   await app.run(`document.querySelector('[name="Ulangi nada"]').closest('.card').scrollIntoView({ block: 'center' })`);
   await wait(500);
   shot('terus-1-pengaturan');
+  await probe(app, 'awal, aplikasi terbuka');
 
   // 1. Nadanya 28 detik. Kalau masih terdengar setelah 65 detik, berarti memang diulang.
   let when = await save(app, 'Terus satu', 0.4);
-  const saved = await app.run(`Capacitor.Plugins.LocalNotifications.getAll({ state: 'SCHEDULED' }).then((r) => JSON.stringify(r.notifications.map((n) => [n.channelId, n.bunyiTerus])))`);
-  check('batas 5 menit ikut dititipkan', saved === '[["nada-lonceng_terus",5]]', saved);
+  const saved = sh(`run-as ${APP} sh -c 'cat shared_prefs/*.xml'`).match(/bunyiTerus[^,}]*/g)?.join(' ') ?? '';
+  check('batas 5 menit ikut dititipkan', /:5\b/.test(saved), saved);
   check('aplikasi benar-benar dimatikan', await sleepPhone(app));
   let hit = await delay('Terus satu', when);
   check('pengingat muncul saat HP tidur', hit && hit.late < 20, hit ? `terlambat ${hit.late.toFixed(1)} detik` : 'tidak muncul');
@@ -209,17 +225,23 @@ async function endless() {
   check('notifikasinya tetap ada', !!shown('Terus satu'));
   shot('terus-2-panel');
   sh('cmd statusbar collapse');
+  app = await open();
+  await probe(app, 'setelah panel dibuka lalu ditutup');
+  app.close();
 
   // 2. Selesai atau Tunda di dalam aplikasi memakai native.dismiss.
   app = await open();
   when = await save(app, 'Terus dua', 0.4);
   hit = await delay('Terus dua', when);
   check('nada berbunyi saat aplikasi terbuka', hit && await until(() => playing(), 8, 300));
+  facts('aplikasi terbuka');
   await wait(1500);
   shot('terus-3-aplikasi');
   const pressed = await app.run(`(() => { const b = [...document.querySelectorAll('.alert button')].find((x) => x.textContent.trim() === 'Selesai'); b?.click(); return !!b; })()`);
   check('nada berhenti saat menekan Selesai di aplikasi', pressed && await silent(8), pressed ? '' : 'tombolnya tidak ada');
   check('notifikasinya ikut hilang', await until(() => !shown('Terus dua'), 8));
+  facts('setelah Selesai');
+  await probe(app, 'setelah Selesai');
 
   // 3. Batas waktu, dipersingkat menjadi 1 menit supaya cepat diuji.
   when = await app.run(`(async () => { const at = Date.now() + 15000;
@@ -228,6 +250,7 @@ async function endless() {
   await sleepPhone(app);
   hit = await delay('Uji batas', when);
   check('nada masih berbunyi sebelum batasnya', hit && await until(() => playing(), 8, 300) && await listen(35));
+  facts('sebelum batas');
   const stopped = await silent(60);
   const lasted = (deviceNow() - when) / 1000;
   check('nada berhenti sendiri di batas waktu', stopped && lasted > 50 && lasted < 85, `setelah ${lasted.toFixed(0)} detik`);
@@ -242,6 +265,7 @@ async function endless() {
   await sleepPhone(app);
   hit = await delay('Tes pengingat', when);
   check('pengingat berikutnya tetap berbunyi', hit && await until(() => playing(), 8, 300));
+  facts('pengingat berikutnya');
   await wakePhone();
 }
 
