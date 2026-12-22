@@ -1,0 +1,13 @@
+diff --git a/node_modules/@capacitor/local-notifications/android/src/main/kotlin/com/capacitorjs/plugins/localnotifications/LocalNotificationManager.kt b/node_modules/@capacitor/local-notifications/android/src/main/kotlin/com/capacitorjs/plugins/localnotifications/LocalNotificationManager.kt
+index a8fc0f7..6d0f713 100644
+--- a/node_modules/@capacitor/local-notifications/android/src/main/kotlin/com/capacitorjs/plugins/localnotifications/LocalNotificationManager.kt
++++ b/node_modules/@capacitor/local-notifications/android/src/main/kotlin/com/capacitorjs/plugins/localnotifications/LocalNotificationManager.kt
+@@ -194,6 +194,8 @@ class LocalNotificationManager(
+ 
+         mBuilder.setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+         mBuilder.setOnlyAlertOnce(true)
++        // Harianku: Android 15+ membungkam notifikasi biasa saat "notification cooldown". Kategori alarm dikecualikan.
++        mBuilder.setCategory(NotificationCompat.CATEGORY_ALARM)
+ 
+         mBuilder.setSmallIcon(localNotification.resolveSmallIcon(context, getDefaultSmallIcon(context)))
+         mBuilder.setLargeIcon(localNotification.resolveLargeIcon(context))

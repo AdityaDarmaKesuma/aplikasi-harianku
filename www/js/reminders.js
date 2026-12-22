@@ -1,15 +1,18 @@
 // Pengingat versi web: berbunyi selama halaman masih terbuka.
-// Di versi APK, bagian ini yang diganti dengan notifikasi bawaan Android.
+// Di versi APK, bunyi dan notifikasinya diurus alarm Android lewat native.js.
 import { GRACE, dueReminders, keyOf, showTime } from './schedule.js';
 import { isDone, state, update } from './store.js';
 import { play } from './sound.js';
+import * as native from './native.js';
 
 export const SNOOZE_MINUTES = 10;
 
 /** 'unsupported' | 'default' | 'granted' | 'denied' */
-export const permission = () => ('Notification' in window ? Notification.permission : 'unsupported');
+export const permission = () => (native.isNative ? native.permission() : webPermission());
+const webPermission = () => ('Notification' in window ? Notification.permission : 'unsupported');
 
 export async function askPermission() {
+  if (native.isNative) return native.askPermission();
   if (permission() === 'default') await Notification.requestPermission();
   return permission();
 }
@@ -33,6 +36,7 @@ function ring() {
 }
 
 function fire(item, key, onFire) {
+  if (native.isNative) { onFire(item, key); return; }
   const silent = ring();
   const body = [`Pukul ${showTime(item.time)}`, item.note].filter(Boolean).join('\n');
   showSystem(item.title, body, {
@@ -47,7 +51,8 @@ function fire(item, key, onFire) {
   onFire(item, key);
 }
 
-export const test = () => showSystem('Tes notifikasi Harianku', 'Kalau ini muncul, notifikasi sudah aktif.', {
+export const test = () => (native.isNative ? native.test() : webTest());
+const webTest = () => showSystem('Tes notifikasi Harianku', 'Kalau ini muncul, notifikasi sudah aktif.', {
   tag: 'tes', data: {}, silent: ring(), actions: [],
 });
 

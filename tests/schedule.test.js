@@ -67,3 +67,27 @@ test('data tidak valid ditolak', () => {
   assert.equal(make({ repeat: 'once', date: '2026-02-31' }), null);
   assert.equal(make({ id: '"><img>' }), null);
 });
+
+test('alarm Android: hanya yang akan datang, tidak ada ID kembar', () => {
+  const items = [make({ remind: 10 }), make({ id: 'b', time: '20:00' }), make({ id: 'c', remind: null })];
+  const now = d('2026-12-22T06:50:00');
+  const plan = S.planReminders(items, now, { days: 2, isDone: (id, key) => id === 'b' && key === '2026-12-22' });
+  const text = plan.map((p) => `${p.item?.id ?? 'ajakan'} ${S.keyOf(new Date(p.at))} ${S.timeOf(new Date(p.at))}`);
+  assert.deepEqual(text, ['a 2026-12-23 06:50', 'b 2026-12-23 20:00', 'a 2026-12-24 06:50', 'ajakan 2026-12-24 09:00', 'b 2026-12-24 20:00']);
+  assert.equal(new Set(plan.map((p) => p.id)).size, plan.length);
+  assert.ok(plan.every((p) => p.id >= 100 && p.id < 2 ** 31));
+  // ID tetap sama saat dihitung ulang, jadi alarm lama ditimpa, bukan digandakan.
+  const later = S.planReminders(items, d('2026-12-23T12:00:00'), { days: 1 });
+  assert.equal(later.find((p) => p.item?.id === 'a').id, plan[2].id);
+});
+
+test('alarm Android: tunda, sekali pakai, dan batas jumlah', () => {
+  const now = d('2026-12-22T07:00:30');
+  const once = make({ repeat: 'once', date: '2026-12-22', time: '07:00' });
+  const snoozes = [{ id: 'a', key: '2026-12-22', at: +now + 600_000 }, { id: 'hilang', key: '2026-12-22', at: +now + 1 }];
+  assert.deepEqual(S.planReminders([once], now, { snoozes }).map((p) => p.at), [+now + 600_000]);
+  assert.equal(S.planReminders([once], now, { snoozes, isDone: () => true }).length, 0);
+  const many = Array.from({ length: 40 }, (_, i) => make({ id: `x${i}`, time: `${String(i % 24).padStart(2, '0')}:30` }));
+  const plan = S.planReminders(many, now);
+  assert.ok(plan.length > 300 && plan.length <= 341, String(plan.length));
+});

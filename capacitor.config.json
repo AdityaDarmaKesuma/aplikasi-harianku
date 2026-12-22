@@ -1,0 +1,16 @@
+{
+  "appId": "site.adityadarma.harianku",
+  "appName": "Harianku",
+  "webDir": "www",
+  "backgroundColor": "#1d2142",
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_pengingat",
+      "iconColor": "#1763ad"
+    },
+    "SystemBars": {
+      "style": "DARK",
+      "initialViewportFitValueHint": "cover"
+    }
+  }
+}

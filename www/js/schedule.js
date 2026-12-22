@@ -120,6 +120,45 @@ export function dueReminders(items, now, { fired = {}, isDone = () => false } = 
   return due;
 }
 
+/** Angka tetap untuk satu alarm. Android butuh angka, bukan teks. */
+function alarmId(text) {
+  let n = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) n = Math.imul(n ^ text.charCodeAt(i), 0x01000193);
+  return ((n >>> 0) % 0x7fffff00) + 100; // angka kecil disisakan untuk notifikasi tes
+}
+
+/**
+ * Alarm yang dititipkan ke Android, urut waktu: [{ id, at, item, key }].
+ * Android membatasi 500 alarm per aplikasi, jadi hanya beberapa hari penuh ke depan yang dipasang.
+ * Kalau masih ada jadwal rutin setelahnya, pada hari terakhir ada ajakan membuka aplikasi (tanpa `item`).
+ */
+export function planReminders(items, now, { isDone = () => false, snoozes = [], days = 60, limit = 300 } = {}) {
+  const t = +now;
+  const today = keyOf(now);
+  const plan = [];
+  const add = (text, when, item, key) => {
+    let id = alarmId(text);
+    while (plan.some((p) => p.id === id)) id += 1;
+    plan.push({ id, at: when, item, key });
+  };
+  for (const s of snoozes) {
+    const item = items.find((i) => i.id === s.id);
+    if (item && s.at > t && !isDone(s.id, s.key)) add(`tunda|${s.id}|${s.key}|${s.at}`, s.at, item, s.key);
+  }
+  const wanted = items.filter((i) => i.remind !== null);
+  let last = today;
+  for (let n = 0; n <= days && plan.length < limit; n++) {
+    last = addDays(today, n);
+    for (const item of itemsOn(wanted, last)) {
+      const when = +at(last, item.time) - item.remind * MIN;
+      if (when > t && !isDone(item.id, last)) add(fireKey(item.id, last, when), when, item, last);
+    }
+  }
+  const nudge = +at(last, '09:00');
+  if (nudge > t && wanted.some((i) => i.repeat !== 'once')) add('ajakan', nudge, null, last);
+  return plan.sort((a, b) => a.at - b.at);
+}
+
 const isDate = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && keyOf(fromKey(v)) === v;
 const isTime = (v) => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
 export const REMIND_OPTIONS = [null, 0, 5, 10, 15, 30];
