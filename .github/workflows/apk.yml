@@ -2,7 +2,7 @@ name: APK percobaan
 
 on:
   push:
-    branches: [main, versi-apk]
+    branches: [main]
     paths-ignore: ['**.md', 'docs/**']
   workflow_dispatch:
 
@@ -65,30 +65,7 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: Harianku-uji
-      - name: Nyalakan emulator
-        run: |
-          # Tanpa ini avdmanager dan emulator memakai folder yang berbeda.
-          export ANDROID_AVD_HOME="$HOME/.android/avd"
-          mkdir -p "$ANDROID_AVD_HOME"
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
-          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-          SDK="$ANDROID_HOME"
-          echo "$SDK/platform-tools" >> "$GITHUB_PATH"
-          PATH="$SDK/cmdline-tools/latest/bin:$SDK/platform-tools:$SDK/emulator:$PATH"
-          IMAGE='system-images;android-36;google_apis;x86_64'
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager --install emulator platform-tools "$IMAGE" > /dev/null
-          echo no | avdmanager create avd -n hp -k "$IMAGE" -d pixel_6
-          nohup emulator -avd hp -no-window -no-snapshot -no-boot-anim -gpu swiftshader_indirect -memory 4096 > emulator.log 2>&1 &
-          gagal() {
-            echo "::error title=Emulator::$1%0A$(tail -25 emulator.log | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
-            exit 1
-          }
-          sleep 15
-          kill -0 $! 2> /dev/null || gagal 'Emulator langsung berhenti'
-          timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || gagal 'Emulator tidak siap dalam 5 menit'
-          adb shell settings put global window_animation_scale 0
-          adb shell settings put global transition_animation_scale 0
+      - uses: ./.github/actions/emulator
       - name: Uji pengingat
         run: node tests/android.mjs Harianku-uji.apk ${{ matrix.bagian }}
       - uses: actions/upload-artifact@v7
@@ -112,10 +89,10 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
-      - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
           name: Harianku-uji
       - run: |
+          echo 'APK percobaan untuk pengembang. Untuk pemakaian biasa, pasang [versi resmi](https://harianku.adityadarma.site/download/).' > catatan.md
           if gh release view uji > /dev/null 2>&1; then gh release delete uji --yes --cleanup-tag; fi
-          gh release create uji Harianku-uji.apk --prerelease --target "$GITHUB_SHA" --title 'Harianku versi percobaan' --notes-file docs/pasang-android.md
+          gh release create uji Harianku-uji.apk --prerelease --target "$GITHUB_SHA" --title 'Harianku versi percobaan' --notes-file catatan.md

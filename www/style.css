@@ -273,3 +273,15 @@ dialog .stack { bottom: auto; top: calc(12px + env(safe-area-inset-top)); }
 
 /* Versi APK: isi halaman yang digulir tidak menabrak jam dan ikon di bilah status. */
 .native body::before { content: ""; position: fixed; z-index: 1; inset: 0 0 auto; height: env(safe-area-inset-top); background: var(--bar); }
+
+/* ---------- Halaman unduhan ---------- */
+.guide .sky-text { display: grid; gap: 10px; justify-items: start; }
+.guide .sky small { color: inherit; }
+.guide .btn { display: inline-flex; align-items: center; min-height: 52px; margin-top: 10px; padding-inline: 24px; text-decoration: none; }
+.guide .body { padding-bottom: calc(40px + env(safe-area-inset-bottom)); }
+.guide ol { display: grid; gap: 8px; max-width: 60ch; padding-left: 1.4em; }
+.guide .body a { color: inherit; font-weight: 650; text-underline-offset: 3px; }
+@media (min-width: 900px) {
+  .guide { max-width: 808px; margin: 0 auto; padding: 24px; }
+  .guide main { padding-top: 0; }
+}

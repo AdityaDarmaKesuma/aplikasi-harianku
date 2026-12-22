@@ -1,0 +1,102 @@
+name: APK resmi
+
+# Terbit hanya saat ada tag versi, misalnya v1.0.0.
+# Di branch versi-resmi, prosesnya dicoba dengan kunci sekali pakai dan tidak diterbitkan.
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+    branches: [versi-resmi]
+
+permissions:
+  contents: read
+
+jobs:
+  buat:
+    name: Buat APK resmi
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: npm ci
+      - run: npm test
+      - run: npx cap sync android
+      - name: Buat dan tandatangani
+        env:
+          KUNCI_APK: ${{ secrets.KUNCI_APK }}
+          SANDI_KUNCI: ${{ secrets.SANDI_KUNCI }}
+        run: |
+          export FILE_KUNCI="$RUNNER_TEMP/kunci.p12"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            VERSI="${GITHUB_REF_NAME#v}"
+            if [ -z "$KUNCI_APK" ] || [ -z "$SANDI_KUNCI" ]; then
+              echo '::error::Secret KUNCI_APK dan SANDI_KUNCI belum diisi di Settings > Secrets and variables > Actions.'
+              exit 1
+            fi
+            printf '%s' "$KUNCI_APK" | tr -d '[:space:]' | base64 -d > "$FILE_KUNCI"
+          else
+            VERSI=0.0.1
+            export SANDI_KUNCI=sekali-pakai SANDI_UJI=sekali-pakai FOLDER_KUNCI="$RUNNER_TEMP"
+            node tools/buat-kunci.mjs
+            mv "$RUNNER_TEMP/harianku.p12" "$FILE_KUNCI"
+          fi
+          IFS=. read -r a b c <<< "$VERSI"
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleRelease -PversiNama="$VERSI" -PversiKode=$((a * 10000 + b * 100 + c)) --console=plain
+          rm -f "$FILE_KUNCI"
+          cp app/build/outputs/apk/release/app-release.apk ../Harianku.apk
+          TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$TOOLS/apksigner" verify --print-certs ../Harianku.apk | tee ../tanda-tangan.txt
+          echo "::notice title=APK resmi::Versi $VERSI, $(grep -m1 'SHA-256' ../tanda-tangan.txt)"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Harianku
+          path: Harianku.apk
+
+  uji:
+    name: Uji APK resmi
+    needs: buat
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v8
+        with:
+          name: Harianku
+      - uses: ./.github/actions/emulator
+      - run: node tests/android.mjs Harianku.apk resmi
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: hasil-uji-resmi
+          path: |
+            hasil-uji
+            emulator.log
+
+  terbit:
+    name: Terbitkan
+    needs: uji
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: Harianku
+      - run: gh release create "$GITHUB_REF_NAME" Harianku.apk --verify-tag --title "Harianku ${GITHUB_REF_NAME#v}" --notes-file docs/pasang-android.md

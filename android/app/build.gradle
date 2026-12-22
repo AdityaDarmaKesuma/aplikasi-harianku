@@ -10,8 +10,8 @@ android {
     defaultConfig {
         applicationId "site.adityadarma.harianku"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode((findProperty('versiKode') ?: '1') as Integer)
+        versionName(findProperty('versiNama') ?: '1.0.0')
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
              // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
@@ -27,6 +27,16 @@ android {
             keyAlias 'uji'
             keyPassword 'android'
         }
+        // Kunci versi resmi hanya ada di GitHub Secrets dan di tangan pemilik aplikasi.
+        if (System.getenv('FILE_KUNCI')) {
+            resmi {
+                storeFile file(System.getenv('FILE_KUNCI'))
+                storeType 'pkcs12'
+                storePassword System.getenv('SANDI_KUNCI')
+                keyAlias 'harianku'
+                keyPassword System.getenv('SANDI_KUNCI')
+            }
+        }
     }
     buildTypes {
         // Punya nama dan ID sendiri, jadi bisa dipasang berdampingan dengan versi resmi.
@@ -35,8 +45,9 @@ android {
             versionNameSuffix '-uji'
         }
         release {
-            minifyEnabled true
-            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            // Kodenya dibiarkan sama persis dengan versi percobaan yang sudah diuji.
+            minifyEnabled false
+            signingConfig signingConfigs.findByName('resmi')
         }
     }
 }

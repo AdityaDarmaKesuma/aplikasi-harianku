@@ -1,11 +1,12 @@
-// Uji pengingat di Android sungguhan atau emulator: node tests/android.mjs <file.apk> [ulang]
+// Uji pengingat di Android sungguhan atau emulator: node tests/android.mjs <file.apk> [ulang|resmi]
 // "ulang" membunyikan pengingat dan menekan tombol Kembali berkali-kali, untuk mencari masalah yang kadang muncul.
+// "resmi" menguji APK resmi lewat layar, karena halamannya tidak bisa dibuka dari luar.
 // Aplikasinya dimatikan dulu, jadi yang diuji adalah alarm Android, bukan halamannya.
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 
-const APP = 'site.adityadarma.harianku.uji';
 const [apk, mode = 'utama'] = process.argv.slice(2);
+const APP = `site.adityadarma.harianku${mode === 'resmi' ? '' : '.uji'}`;
 const shots = 'hasil-uji';
 mkdirSync(shots, { recursive: true });
 
@@ -153,6 +154,36 @@ async function repeated() {
   app.close();
 }
 
+async function tap(text) {
+  const box = await until(() => {
+    sh('uiautomator dump /sdcard/ui.xml');
+    return sh('cat /sdcard/ui.xml').match(new RegExp(`(?:text|content-desc)="[^"]*${text}[^"]*"[^>]*bounds="\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]"`));
+  }, 40);
+  if (!box) return false;
+  const [x1, y1, x2, y2] = box.slice(1).map(Number);
+  sh(`input tap ${(x1 + x2) / 2} ${(y1 + y2) / 2}`);
+  await wait(2000);
+  return true;
+}
+
+async function official() {
+  sh(`am start -W -n ${APP}/site.adityadarma.harianku.MainActivity`);
+  check('versi terpasang', /versionName=\d/.test(sh(`dumpsys package ${APP}`)), grep(`dumpsys package ${APP}`, /versionName|versionCode/, 2).replace(/\n/g, ' '));
+  check('halaman tidak bisa dibuka dari luar', !sh('cat /proc/net/unix').includes(`webview_devtools_remote_${sh(`pidof ${APP}`).trim()}`));
+  check('contoh jadwal bisa dipilih', await tap('Sarapan'));
+  shot('1-formulir');
+  check('jadwal bisa disimpan', await tap('Simpan jadwal'));
+  await wait(4000);
+  shot('2-tersimpan');
+  const count = sh('dumpsys alarm').split('\n').filter((l) => /RTC_WAKEUP|ELAPSED/.test(l) && l.includes(`${APP}}`)).length
+    || sh('dumpsys alarm').split(`${APP}/com.capacitorjs`).length - 1;
+  check('alarm terpasang di Android', count > 50, `${count} alarm`);
+  const channel = grep('dumpsys notification --noredact', /mId='nada-/, 1);
+  check('nada resmi terpasang', channel.includes(`android.resource://${APP}/raw/lonceng_5`));
+  const crash = grep('logcat -d', /FATAL EXCEPTION/, 3);
+  check('aplikasi tidak berhenti mendadak', !crash && sh(`pidof ${APP}`).trim(), crash);
+}
+
 async function main() {
   let app = await open();
   const web = JSON.parse(await app.run(`Capacitor.Plugins.SystemBars && import('/js/native.js').then(async (m) => JSON.stringify({
@@ -256,7 +287,7 @@ async function main() {
 
 try {
   adb('install', '-r', '-g', apk);
-  await (mode === 'ulang' ? repeated : main)();
+  await ({ ulang: repeated, resmi: official }[mode] ?? main)();
 } catch (err) {
   check('uji selesai dijalankan', false, err.stack);
   try { shot('gagal'); } catch { /* layar tidak bisa diambil */ }
