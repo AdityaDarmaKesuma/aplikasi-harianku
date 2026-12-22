@@ -91,6 +91,15 @@ async function delay(title, when) {
 }
 /** Pemutar suara notifikasi yang sedang aktif, atau undefined. */
 const playing = () => sh('dumpsys audio').split('\n').find((l) => /usage=USAGE_NOTIFICATION/.test(l) && /state:started/.test(l))?.trim();
+const details = [];
+const grep = (cmd, re, n) => sh(cmd).split('\n').filter((l) => re.test(l)).slice(-n).map((l) => l.trim().slice(0, 330)).join('\n');
+/** Keputusan Android sendiri: [kunci, getar, bunyi, lampu, sopan, alasan dibungkam]. */
+const soundFacts = () => [
+  grep('logcat -b events -d', /notification_alert/, 4),
+  `volume notifikasi: ${sh('cmd media_session volume --stream 5 --get').match(/volume is.*/)?.[0]}, mode dering: ${sh('settings get global mode_ringer').trim()}, DND: ${sh('settings get global zen_mode').trim()}`,
+  grep('dumpsys audio', /new player.*NOTIFICATION|usage=USAGE_NOTIFICATION content/, 6),
+  grep('logcat -d', /RingtonePlayer|NotificationPlayer|lonceng_\d/, 8),
+].join('\n');
 async function kill() {
   sh('input keyevent KEYCODE_HOME');
   await wait(3000);
@@ -134,15 +143,7 @@ try {
   const channel = sh('dumpsys notification --noredact').match(/NotificationChannel\{mId='nada-[^\n]*/)?.[0] ?? '';
   check('nada yang dipasang benar', /raw\/lonceng_5/.test(channel), channel.match(/mId='[^']*'|mSound=[^,]*/g)?.join(' '));
   check('nada sedang diputar', sounding, sounding || 'tidak terlihat');
-  if (!sounding) {
-    const grep = (cmd, re, n) => sh(cmd).split('\n').filter((l) => re.test(l)).slice(-n).join('\n');
-    report('warning', [
-      grep('dumpsys audio', /AudioPlaybackConfiguration|player piid|event:.*(started|released)/, 25),
-      grep('dumpsys audio', /STREAM_NOTIFICATION|STREAM_RING|streamVolume|Ringer mode|ringer/i, 14),
-      grep('logcat -d', /lonceng|NotificationPlayer|RingtonePlayer|NotifAttention|MediaPlayer/i, 30),
-      grep('dumpsys notification --noredact', /mSoundNotificationKey|mDisableNotificationEffects|mInterruptionFilter|mZenMode=|muted/i, 12),
-    ].join('\n---\n').slice(0, 12000));
-  }
+  if (!sounding) details.push('Saat HP tidur:', soundFacts());
   sh('dumpsys deviceidle unforce');
   sh('dumpsys battery reset');
 
@@ -169,6 +170,22 @@ try {
     check('notifikasinya ikut hilang', await until(() => !shown('Minum obat'), 10));
     shot('4-selesai');
   } else app = await open();
+
+  // Pembanding kalau nadanya tidak terdengar: volume dipastikan menyala, layar hidup, aplikasi tetap mati.
+  if (!sounding) {
+    sh('cmd media_session volume --stream 5 --set 5');
+    sh(`cmd notification post -t Pembanding tes-bawaan 'Notifikasi bawaan Android'`);
+    await wait(1500);
+    details.push('Pembanding bawaan Android:', grep('logcat -b events -d', /notification_alert/, 1));
+    when = await save(app, 'Uji nada', 0.5);
+    app.close();
+    await kill();
+    await delay('Uji nada', when);
+    const second = await until(() => playing(), 8, 500);
+    check('nada diputar saat volume menyala', second, second || 'tidak terlihat');
+    details.push('Volume 5, layar hidup:', soundFacts());
+    app = await open();
+  }
 
   // 3. HP dinyalakan ulang, aplikasi tidak dibuka lagi.
   when = await save(app, 'Setelah restart', 4);
@@ -198,5 +215,6 @@ try {
   try { shot('gagal'); } catch { /* layar tidak bisa diambil */ }
 }
 writeFileSync(`${shots}/logcat.txt`, sh('logcat -d -t 4000'));
+if (details.length) { console.log(details.join('\n')); report('warning', details.join('\n').slice(0, 3900)); }
 report(failed ? 'error' : 'notice', results.join('\n'));
 process.exit(failed ? 1 : 0);
