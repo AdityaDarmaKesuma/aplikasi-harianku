@@ -169,7 +169,12 @@ async function tap(text) {
 async function official() {
   sh(`am start -W -n ${APP}/site.adityadarma.harianku.MainActivity`);
   check('versi terpasang', /versionName=\d/.test(sh(`dumpsys package ${APP}`)), grep(`dumpsys package ${APP}`, /versionName|versionCode/, 2).replace(/\n/g, ' '));
-  check('halaman tidak bisa dibuka dari luar', !sh('cat /proc/net/unix').includes(`webview_devtools_remote_${sh(`pidof ${APP}`).trim()}`));
+  // Capacitor membuka akses pemeriksaan hanya kalau aplikasinya debuggable. Soket WebView tidak bisa dipakai
+  // sebagai patokan, karena di emulator (Android versi pengembang) selalu terbuka untuk semua aplikasi.
+  const flags = sh(`dumpsys package ${APP}`).match(/^\s*(?:pkgFlags|flags)=\[.*\]/m)?.[0].trim() ?? '';
+  const runAs = sh(`run-as ${APP} id 2>&1`).trim();
+  check('APK resmi tidak bisa diperiksa dari luar', flags && !flags.includes('DEBUGGABLE') && /not debuggable/.test(runAs),
+    `${flags} | ${runAs} | emulator: ${sh('getprop ro.build.type').trim()}`);
   check('contoh jadwal bisa dipilih', await tap('Sarapan'));
   shot('1-formulir');
   check('jadwal bisa disimpan', await tap('Simpan jadwal'));
