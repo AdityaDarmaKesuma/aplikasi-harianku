@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Unduh Harianku untuk Android</title>
+  <meta name="description" content="Pasang Harianku di HP Android supaya pengingat jadwalmu tetap berbunyi saat aplikasinya ditutup.">
+  <meta name="theme-color" content="#1763ad">
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+  <script>
+    try { var t = (JSON.parse(localStorage.getItem('harianku:v1')) || {}).settings.theme; } catch (e) {}
+    if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    document.documentElement.dataset.theme = t;
+  </script>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body class="guide">
+  <header class="sky band" style="--top:#1763ad;--low:#5aa9e6">
+    <div class="sky-text">
+      <h1>Harianku untuk Android</h1>
+      <p>Pengingat tetap berbunyi walaupun aplikasinya ditutup.</p>
+      <a class="btn primary" href="https://github.com/AdityaDarmaKesuma/aplikasi-harianku/releases/latest/download/Harianku.apk">Unduh APK</a>
+      <small>Gratis, sekitar 6 MB, untuk Android 8 ke atas</small>
+    </div>
+  </header>
+  <main class="body">
+    <section class="card">
+      <h2>Cara memasang</h2>
+      <ol>
+        <li>Buka halaman ini di HP, lalu tekan <b>Unduh APK</b>.</li>
+        <li>Buka file <b>Harianku.apk</b> yang sudah diunduh.</li>
+        <li>Kalau diminta, izinkan pemasangan dari browser yang kamu pakai.</li>
+        <li>Tekan <b>Pasang</b>. Android bisa menampilkan peringatan karena aplikasinya tidak berasal dari Play Store.</li>
+      </ol>
+    </section>
+    <section class="card">
+      <h2>Aktifkan pengingat</h2>
+      <ol>
+        <li>Buka Harianku, lalu masuk ke <b>Pengaturan</b>.</li>
+        <li>Tekan <b>Aktifkan notifikasi</b>, lalu pilih <b>Izinkan</b>.</li>
+        <li>Di kartu <b>Supaya tidak dihentikan HP</b>, tekan <b>Izinkan</b>.</li>
+        <li>Tekan <b>Tes notifikasi</b>, lalu kunci layarnya. Notifikasinya muncul sekitar 10 detik kemudian.</li>
+      </ol>
+    </section>
+    <section class="card">
+      <h2>Khusus Xiaomi, Redmi, dan POCO</h2>
+      <ol>
+        <li>Di Pengaturan Harianku, tekan <b>Mulai otomatis</b>, lalu nyalakan untuk Harianku.</li>
+        <li>Tekan <b>Info aplikasi</b>, buka <b>Penghemat baterai</b>, lalu pilih <b>Tanpa batasan</b>.</li>
+      </ol>
+      <p>Oppo, Realme, Vivo, dan Huawei punya pengaturan serupa.</p>
+    </section>
+    <section class="card">
+      <h2>Pindahkan jadwal dari versi web</h2>
+      <p>Di versi web, buka <b>Pengaturan</b> dan tekan <b>Unduh backup</b>. Di aplikasi, buka <b>Pengaturan</b>, tekan <b>Pulihkan backup</b>, lalu pilih file tadi.</p>
+    </section>
+    <p><a href="/">Buka versi web</a></p>
+  </main>
+</body>
+</html>

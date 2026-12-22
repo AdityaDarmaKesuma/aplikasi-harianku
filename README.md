@@ -68,15 +68,18 @@ Setelah itu, setiap perubahan yang di-push ke branch `main` akan terpasang otoma
 
 ## Versi Android (APK)
 
-> Masih tahap percobaan.
-
 Di versi APK, pengingat dititipkan ke alarm Android, jadi tetap berbunyi saat aplikasinya ditutup, layar terkunci, atau HP dinyalakan ulang. Tampilan dan kodenya sama dengan versi web.
 
-**[Unduh APK](https://github.com/AdityaDarmaKesuma/aplikasi-harianku/releases/tag/uji)** · **[Tutorial pemasangan](docs/pasang-android.md)**, termasuk pengaturan khusus Xiaomi, Oppo, dan Vivo.
+**[Unduh APK](https://harianku.adityadarma.site/download/)** · **[Tutorial pemasangan](docs/pasang-android.md)**, termasuk pengaturan khusus Xiaomi, Oppo, dan Vivo.
 
 Nada mengikuti volume notifikasi HP dan tidak berbunyi saat mode senyap.
 
-APK dibuat dan diuji oleh GitHub Actions (`.github/workflows/apk.yml`). APK percobaan memakai ID dan kunci sendiri (`android/app/uji.keystore`, sengaja dibagikan), jadi terpasang terpisah dari versi resmi nanti.
+APK dibuat dan diuji oleh GitHub Actions (`.github/workflows/apk.yml`). APK percobaan memakai ID dan kunci sendiri (`android/app/uji.keystore`, sengaja dibagikan), jadi terpasang terpisah dari versi resmi.
+
+### Menerbitkan versi resmi
+
+1. Sekali saja: jalankan `node tools/buat-kunci.mjs`, lalu isi secret `KUNCI_APK` dan `SANDI_KUNCI` di **Settings → Secrets and variables → Actions**. Simpan file kunci dan sandinya. Kalau hilang, pembaruan tidak bisa dipasang di HP pengguna.
+2. Setiap rilis: buat tag versi, misalnya `git tag v1.0.0` lalu `git push origin v1.0.0`. GitHub Actions (`.github/workflows/resmi.yml`) membuat, menguji, lalu menerbitkan APK-nya.
 
 Kalau nada di `www/js/sound.js` diubah, jalankan `node tools/buat-nada.mjs` untuk memperbarui file suaranya.
 
@@ -103,5 +106,7 @@ Jadwal disimpan di `localStorage` browser dan tidak dikirim ke mana pun. Akibatn
 | `www/sw.js` | Mode offline dan klik notifikasi |
 | `android/` | Proyek Android |
 | `tests/android.mjs` | Uji pengingat di emulator Android |
+| `www/download/` | Halaman unduhan APK |
+| `tools/buat-kunci.mjs` | Pembuat kunci tanda tangan APK resmi |
 
 Jalankan tes dengan `npm test`.
