@@ -119,8 +119,18 @@ async function kill() {
 }
 
 const wake = async () => { sh('input keyevent KEYCODE_WAKEUP'); sh('wm dismiss-keyguard'); await wait(1000); };
+/** Emulator yang baru menyala kadang menampilkan "System UI isn't responding" di atas aplikasi. Hanya dialog itu yang ditutup. */
+async function clearSystemDialog() {
+  const stuck = () => /Not Responding: com\.android\.systemui/.test(grep('dumpsys window', /mCurrentFocus/, 1));
+  for (let i = 0; i < 5 && stuck(); i++) {
+    details.push('System UI emulator macet, dialognya ditutup.');
+    await tap('Wait');
+    await wait(3000);
+  }
+}
 /** Tekan Kembali dari Pengaturan. Kalau gagal, catat jendela mana yang menerima tombolnya. */
 async function pressBack(app) {
+  await clearSystemDialog();
   await app.run(`location.hash = '#pengaturan'`);
   await wait(1200);
   const focus = grep('dumpsys window', /mCurrentFocus|mFocusedApp/, 2);
