@@ -15,7 +15,7 @@ test('membandingkan nomor versi', () => {
   for (const bad of [undefined, null, '', 'uji', 'v1']) assert.ok(!U.isNewer(bad, '1.0.0') && !U.isNewer('v1.0.0', bad));
 });
 
-test('memeriksa versi baru: gagal dicoba lagi, berhasil disimpan 12 jam', async () => {
+test('memeriksa versi baru: gagal dicoba lagi, berhasil disimpan 1 jam', async () => {
   let calls = 0;
   let answer = () => { throw new TypeError('offline'); };
   const read = async () => { calls += 1; return answer(); };
@@ -33,14 +33,29 @@ test('memeriksa versi baru: gagal dicoba lagi, berhasil disimpan 12 jam', async 
   assert.equal(U.available('1.0.0'), '1.1.0');
   assert.equal(U.available('1.1.0'), null);
 
-  await U.check(read, t + 11 * HOUR);
+  await U.check(read, t + 0.9 * HOUR);
   assert.equal(calls, 3);
   answer = () => '1.2.0';
   U.hide('1.1.0');
   assert.ok(U.isHidden('1.1.0'));
-  await U.check(read, t + 13 * HOUR);
+  await U.check(read, t + 1.1 * HOUR);
   assert.equal(U.available('1.1.0'), '1.2.0');
   assert.ok(!U.isHidden('1.2.0')); // "Nanti saja" hanya berlaku untuk versi itu
   await U.check(read, t - HOUR); // jam HP dimundurkan
   assert.equal(calls, 5);
+});
+
+test('tombol Cek pembaruan memeriksa saat itu juga', async () => {
+  const now = 1_900_000_000_000;
+  let calls = 0;
+  const read = async () => { calls += 1; return '3.0.0'; };
+  assert.equal(await U.check(read, now), true);
+  assert.equal(await U.check(read, now + 1), true);
+  assert.equal(calls, 1);
+  assert.equal(await U.check(async () => '3.1.0', now + 2, true), true);
+  assert.equal(U.available('3.0.0'), '3.1.0');
+  assert.equal(await U.check(async () => { throw new TypeError('offline'); }, now + 3, true), false);
+  assert.equal(U.available('3.0.0'), '3.1.0'); // yang sudah diketahui tidak hilang
+  assert.deepEqual(await Promise.all([U.check(read, now + 4, true), U.check(read, now + 4, true)]), [true, true]);
+  assert.equal(calls, 2); // ditekan dua kali, diperiksa sekali
 });

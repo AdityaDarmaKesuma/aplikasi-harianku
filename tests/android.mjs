@@ -239,6 +239,18 @@ async function updateNotice(app) {
   await pretend('v0.0.1');
   await wait(4000);
   check('tidak ada pemberitahuan kalau sudah terbaru', await card() === '', await card());
+  // Tombol Cek pembaruan tidak menunggu satu jam.
+  const pressed = JSON.parse(await app.run(`(async () => {
+    location.hash = '#pengaturan'; await new Promise((r) => setTimeout(r, 500));
+    document.querySelector('[data-fk="cek-versi"]').click();
+    const busy = document.querySelector('[data-fk="cek-versi"]').textContent;
+    for (let i = 0; i < 60 && document.querySelector('[data-fk="cek-versi"]').disabled; i++) await new Promise((r) => setTimeout(r, 500));
+    document.querySelector('[data-fk="cek-versi"]').scrollIntoView({ block: 'center' });
+    return JSON.stringify({ busy, latest: JSON.parse(localStorage.getItem('harianku:versi')).latest, toast: document.querySelector('#toast').textContent });
+  })()`));
+  shot('tumpuk-1-cek-pembaruan');
+  check('tombol Cek pembaruan memeriksa saat itu juga', pressed.busy === 'Memeriksa…' && /^\d+\.\d+\.\d+$/.test(pressed.latest) && /tersedia|terbaru/.test(pressed.toast), JSON.stringify(pressed));
+  await app.run(`location.hash = '#hari-ini'; 1`);
   await pretend('v9.9.9');
   check('pemberitahuan versi baru tampil', await until(async () => /9\.9\.9/.test(await card()), 15), await card());
   shot('tumpuk-2-versi-baru');

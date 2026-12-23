@@ -90,7 +90,7 @@ Kalau nada di `www/js/sound.js` diubah, jalankan `node tools/buat-nada.mjs` untu
 
 Jadwal disimpan di `localStorage` browser dan tidak dikirim ke mana pun. Akibatnya:
 
-- Versi APK memeriksa nomor versi terbaru di GitHub, paling sering tiap 12 jam, lalu mengunduh pembaruan halamannya kalau ada. Jadwalmu tidak ikut dikirim.
+- Versi APK memeriksa nomor versi terbaru di GitHub, paling sering tiap 1 jam atau saat kamu menekan **Cek pembaruan**, lalu mengunduh pembaruan halamannya kalau ada. Jadwalmu tidak ikut dikirim.
 - Jadwal tidak tersinkron antar perangkat atau antar browser.
 - Jadwal hilang kalau data browser dihapus. Unduh backup lewat **Pengaturan → Unduh backup**, lalu pulihkan di perangkat lain dengan **Pulihkan backup**.
 

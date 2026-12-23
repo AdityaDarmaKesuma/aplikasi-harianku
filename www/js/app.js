@@ -183,16 +183,32 @@ function versionCard() {
   if (!native.isNative || !native.appVersion()) return null;
   const next = update.available(native.appVersion());
   const [text, button] = next ? updateParts(next) : [];
+  const look = h('button', { type: 'button', class: 'btn', 'data-fk': 'cek-versi', onclick: checkNow }, checking ? 'Memeriksa…' : 'Cek pembaruan');
+  look.disabled = checking;
   return h('section', { class: 'card' }, h('h2', {}, 'Versi aplikasi'),
     h('p', {}, `Terpasang: ${native.appVersion()}.`, next && ` Versi ${next} ${text}`),
-    next && h('div', { class: 'actions' }, button));
+    h('div', { class: 'actions' }, next && button, look));
 }
 
 /** Mencari versi baru lalu menyiapkannya. Aman dipanggil berkali-kali. */
-async function lookForUpdate() {
-  await update.check(native.latestVersion);
+async function lookForUpdate(force = false) {
+  const ok = await update.check(native.latestVersion, Date.now(), force);
   await native.prepareUpdate(update.available(native.appVersion()));
   render();
+  return ok;
+}
+
+let checking = false;
+/** Tombol Cek pembaruan: memeriksa saat itu juga dan selalu memberi tahu hasilnya. */
+async function checkNow() {
+  checking = true;
+  render();
+  const ok = await lookForUpdate(true);
+  checking = false;
+  render();
+  const next = update.available(native.appVersion());
+  if (!ok) toast('Belum bisa memeriksa. Pastikan internetmu menyala.');
+  else toast(next ? `Harianku ${next} tersedia` : 'Harianku sudah versi terbaru');
 }
 
 function todayView(now) {

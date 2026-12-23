@@ -1,5 +1,5 @@
 // Menyimpan aplikasi supaya bisa dibuka tanpa internet, dan menangani klik notifikasi.
-const CACHE = 'harianku-6';
+const CACHE = 'harianku-7';
 const FILES = [
   './', 'style.css', 'manifest.webmanifest',
   'js/app.js', 'js/schedule.js', 'js/categories.js', 'js/store.js', 'js/sound.js', 'js/reminders.js', 'js/native.js', 'js/update.js', 'js/ticker.js', 'js/sky.js', 'js/icons.js',

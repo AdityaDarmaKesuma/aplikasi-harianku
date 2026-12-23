@@ -1,7 +1,7 @@
 // Pemberitahuan versi baru, hanya dipakai di versi APK. Yang dibaca hanya nomor versi terakhir di GitHub.
 export const DOWNLOAD = 'https://harianku.adityadarma.site/download/';
 const KEY = 'harianku:versi';
-const EVERY = 12 * 60 * 60_000;
+const EVERY = 60 * 60_000;
 
 const parts = (v) => /^v?(\d+)\.(\d+)\.(\d+)/.exec(v ?? '')?.slice(1).map(Number) ?? null;
 
@@ -27,13 +27,21 @@ export const available = (current) => (isNewer(saved.latest, current) ? parts(sa
 export const isHidden = (version) => saved.hidden === version;
 export const hide = (version) => write({ hidden: version });
 
-let busy = false;
-/** Memeriksa paling sering tiap 12 jam. Kalau gagal (misalnya offline), dicoba lagi saat aplikasi dibuka. */
-export async function check(readLatest, now = Date.now()) {
-  if (busy || (now >= saved.at && now - saved.at < EVERY)) return;
-  busy = true;
-  try {
-    const latest = await readLatest();
-    if (parts(latest)) write({ at: now, latest });
-  } catch { /* tidak ada internet */ } finally { busy = false; }
+let running = null;
+/**
+ * Memeriksa paling sering tiap 1 jam, kecuali `force` (tombol Cek pembaruan). Menghasilkan false kalau gagal,
+ * misalnya karena offline, lalu dicoba lagi saat aplikasi dibuka.
+ */
+export function check(readLatest, now = Date.now(), force = false) {
+  if (running) return running;
+  if (!force && now >= saved.at && now - saved.at < EVERY) return Promise.resolve(true);
+  running = (async () => {
+    try {
+      const latest = await readLatest();
+      if (!parts(latest)) return false;
+      write({ at: now, latest });
+      return true;
+    } catch { return false; } finally { running = null; }
+  })();
+  return running;
 }
