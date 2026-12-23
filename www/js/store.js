@@ -1,6 +1,7 @@
 // Semua data disimpan di perangkat ini lewat localStorage.
 import { addDays, cleanItem, keyOf } from './schedule.js';
 import { TONES } from './sound.js';
+import { cleanCategories } from './categories.js';
 
 const KEY = 'harianku:v1';
 const KEEP_DAYS = 90;
@@ -30,6 +31,7 @@ function clean(raw) {
   const s = r.settings && typeof r.settings === 'object' ? r.settings : {};
   return {
     items: (Array.isArray(r.items) ? r.items : []).map(cleanItem).filter(Boolean),
+    categories: cleanCategories(r.categories),
     done: cleanDone(r.done),
     fired: r.fired && typeof r.fired === 'object' ? r.fired : {},
     snoozes: Array.isArray(r.snoozes) ? r.snoozes.filter((x) => x && Number.isFinite(x.at)) : [],
@@ -83,6 +85,29 @@ export const removeItem = (id) => update((s) => {
   s.snoozes = s.snoozes.filter((x) => x.id !== id);
 });
 
+/** Kategori sebuah jadwal, atau null kalau tidak punya. */
+export const categoryOf = (item) => state.categories.find((c) => c.id === item.category) ?? null;
+
+export const saveCategory = (category) => update((s) => {
+  const i = s.categories.findIndex((c) => c.id === category.id);
+  if (i < 0) s.categories.push(category); else s.categories[i] = category;
+});
+
+/** Jadwalnya tidak ikut terhapus. Mengembalikan fungsi untuk mengurungkan, atau null kalau gagal disimpan. */
+export function removeCategory(id) {
+  const index = state.categories.findIndex((c) => c.id === id);
+  const category = state.categories[index];
+  const used = state.items.filter((i) => i.category === id).map((i) => i.id);
+  const ok = update((s) => {
+    s.categories = s.categories.filter((c) => c.id !== id);
+    for (const i of s.items) if (i.category === id) i.category = null;
+  });
+  return ok ? () => update((s) => {
+    s.categories.splice(index, 0, category);
+    for (const i of s.items) if (used.includes(i.id)) i.category = id;
+  }) : null;
+}
+
 /** Buang catatan lama supaya penyimpanan tidak membengkak. */
 export function prune(now = new Date()) {
   const limit = addDays(keyOf(now), -KEEP_DAYS);
@@ -100,7 +125,7 @@ export const newId = () => crypto.randomUUID?.() ?? `${Date.now().toString(36)}-
 
 export const exportData = () => JSON.stringify({
   app: 'harianku', version: 1, exportedAt: new Date().toISOString(),
-  items: state.items, done: state.done,
+  items: state.items, categories: state.categories, done: state.done,
 }, null, 2);
 
 /** Membaca file backup. Melempar Error dengan pesan yang bisa ditampilkan. */
@@ -109,10 +134,14 @@ export function parseBackup(text) {
   try { raw = JSON.parse(text); } catch { throw new Error('File ini bukan backup Harianku.'); }
   if (raw?.app !== 'harianku' || !Array.isArray(raw.items)) throw new Error('File ini bukan backup Harianku.');
   const items = raw.items.map(cleanItem).filter(Boolean);
-  return { items, done: cleanDone(raw.done), skipped: raw.items.length - items.length };
+  const categories = Array.isArray(raw.categories) ? cleanCategories(raw.categories) : []; // backup lama belum punya
+  return { items, categories, done: cleanDone(raw.done), skipped: raw.items.length - items.length };
 }
 
 export const importData = (data, mode) => update((s) => {
+  const known = new Set(s.categories.map((c) => c.id));
+  if (mode === 'replace' && data.categories.length) s.categories = data.categories;
+  else s.categories.push(...data.categories.filter((c) => !known.has(c.id)));
   if (mode === 'replace') {
     s.items = data.items; s.done = data.done; s.snoozes = [];
     return;

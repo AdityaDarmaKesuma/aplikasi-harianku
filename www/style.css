@@ -18,6 +18,15 @@
   --siang: #45a8f0;  --siang-ink: #171b3d;
   --sore: #ff7f57;   --sore-ink: #171b3d;
   --malam: #4b50b8;  --malam-ink: #ffffff;
+  /* Warna kategori */
+  --k-biru: #4c8dff;   --k-biru-ink: #171b3d;
+  --k-toska: #1fb5ad;  --k-toska-ink: #171b3d;
+  --k-hijau: #4db45f;  --k-hijau-ink: #171b3d;
+  --k-kuning: #f2c230; --k-kuning-ink: #171b3d;
+  --k-jingga: #f5842b; --k-jingga-ink: #171b3d;
+  --k-merah: #d2353c;  --k-merah-ink: #ffffff;
+  --k-pink: #ec6aaa;   --k-pink-ink: #171b3d;
+  --k-ungu: #8455ee;   --k-ungu-ink: #ffffff;
   --radius: 18px;
   --nav-h: 68px;
   color-scheme: light;
@@ -149,7 +158,10 @@ a.btn { display: inline-flex; align-items: center; justify-content: center; text
 .node { position: relative; display: grid; place-items: center; width: 44px; height: 44px; margin-top: 10px; border-radius: 50%; background: var(--c); color: var(--ci); box-shadow: 0 0 0 4px var(--bg); }
 .row-card { display: flex; min-width: 0; border-radius: var(--radius); background: var(--surface); background: color-mix(in srgb, var(--c) var(--tint), var(--surface)); }
 .row-main { flex: 1; min-width: 0; display: grid; justify-items: start; padding: 12px 4px 13px 16px; text-align: left; border-radius: var(--radius); }
+.row-top { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
 .row-main time { font-size: .9375rem; font-weight: 650; }
+.tag { padding: 0 8px; border-radius: 8px; font-size: .8125rem; font-weight: 650; background: var(--c); color: var(--ci); overflow-wrap: anywhere; }
+.row.done .tag { background: var(--sunken); color: inherit; }
 .row-title { font-size: 1.0625rem; line-height: 1.35; font-weight: 700; overflow-wrap: anywhere; }
 .row-note { overflow-wrap: anywhere; white-space: pre-line; }
 .row-meta { font-size: .875rem; color: var(--muted); margin-top: 2px; }
@@ -170,6 +182,28 @@ a.btn { display: inline-flex; align-items: center; justify-content: center; text
 .ideas { display: grid; grid-template-columns: repeat(auto-fit, minmax(148px, 1fr)); gap: 10px; margin-top: 12px; }
 .ideas button { display: grid; gap: 12px; justify-items: start; padding: 14px; text-align: left; font-weight: 700; border-radius: var(--radius); background: var(--surface); background: color-mix(in srgb, var(--c) var(--tint), var(--surface)); }
 .ideas .node { margin: 0; box-shadow: none; }
+
+/* ---------- Kategori ---------- */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip, .field .chip { position: relative; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin: 0; padding: 0 14px; border-radius: 22px; background: var(--sunken); font-weight: 650; cursor: pointer; }
+.filter { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: -4px -16px; padding: 4px 16px; }
+.filter .chip { flex: none; background: var(--surface); }
+.chip svg { width: 18px; height: 18px; }
+.chip input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.chip:has(:checked), .filter .chip[aria-pressed=true] { background: var(--strong); color: var(--on-strong); }
+.chip:has(:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
+.swatch { flex: none; width: 14px; height: 14px; border-radius: 50%; background: var(--c); }
+.cats { display: grid; margin: 0 -8px; }
+.cats button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 6px 8px; text-align: left; font-weight: 650; border-radius: 14px; }
+.cats span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.cats .swatch { width: 24px; height: 24px; }
+.cats svg { width: 20px; height: 20px; color: var(--muted); }
+.colors { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 8px; }
+.field .colors label { position: relative; display: grid; place-items: center; margin: 0; }
+.colors input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.colors span { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: var(--c); color: transparent; }
+.colors input:checked + span { color: var(--ci); box-shadow: 0 0 0 3px var(--surface), 0 0 0 6px var(--strong); }
+.colors input:focus-visible + span { outline: 3px solid var(--focus); outline-offset: 7px; }
 
 /* ---------- Pengaturan ---------- */
 .card { display: grid; gap: 12px; padding: 18px; background: var(--surface); border-radius: var(--radius); }

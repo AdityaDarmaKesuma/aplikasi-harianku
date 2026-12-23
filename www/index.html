@@ -70,6 +70,10 @@
         <div class="days" id="f-days"></div>
         <p class="error" id="e-days" hidden>Pilih minimal satu hari.</p>
       </fieldset>
+      <fieldset class="field">
+        <legend>Kategori (opsional)</legend>
+        <div class="chips" id="f-category"></div>
+      </fieldset>
       <div class="field">
         <label for="f-remind">Pengingat</label>
         <select id="f-remind" name="remind">
@@ -88,6 +92,28 @@
       <footer class="sheet-foot">
         <button type="button" class="btn danger" id="delete">Hapus</button>
         <button type="submit" class="btn primary">Simpan jadwal</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <dialog id="cat" aria-labelledby="cat-title">
+    <form id="cat-form" method="dialog" novalidate>
+      <header class="sheet-head">
+        <h2 id="cat-title">Kategori baru</h2>
+        <button type="button" class="icon-btn" id="cat-close" aria-label="Tutup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      </header>
+      <div class="field">
+        <label for="c-name">Nama kategori</label>
+        <input id="c-name" name="name" maxlength="20" autocomplete="off" placeholder="Misalnya: Hobi" aria-describedby="e-name">
+        <p class="error" id="e-name" hidden></p>
+      </div>
+      <fieldset class="field">
+        <legend>Warna</legend>
+        <div class="colors" id="c-colors"></div>
+      </fieldset>
+      <footer class="sheet-foot">
+        <button type="button" class="btn danger" id="cat-delete">Hapus</button>
+        <button type="submit" class="btn primary">Simpan kategori</button>
       </footer>
     </form>
   </dialog>

@@ -1,5 +1,7 @@
 // Logika tanggal dan jadwal. Tidak menyentuh halaman, jadi mudah dites.
 
+import { cleanCategoryId } from './categories.js';
+
 export const DAY_NAMES = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 export const DAY_SHORT = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
 export const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0];
@@ -183,6 +185,7 @@ export function cleanItem(raw) {
     start: isDate(raw.start) ? raw.start : keyOf(new Date()),
     remind: REMIND_OPTIONS.includes(raw.remind) ? raw.remind : 0,
     note: typeof raw.note === 'string' ? raw.note.trim().slice(0, 500) : '',
+    category: cleanCategoryId(raw.category),
     updatedAt: Number.isFinite(raw.updatedAt) ? raw.updatedAt : 0,
   };
 }

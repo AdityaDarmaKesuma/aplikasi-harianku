@@ -1,5 +1,6 @@
 import * as S from './schedule.js';
 import * as db from './store.js';
+import * as cats from './categories.js';
 import * as sound from './sound.js';
 import * as remind from './reminders.js';
 import * as sky from './sky.js';
@@ -111,18 +112,28 @@ function weekStrip(today) {
     h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Minggu berikutnya', 'data-fk': 'next', onclick: shift(7) }, icon('right')));
 }
 
+const colorVars = (color) => `--c:var(--k-${color});--ci:var(--k-${color}-ink)`;
+/** Warna kategorinya. Kalau tidak punya kategori, warnanya mengikuti waktu dalam sehari. */
+function itemColor(item) {
+  const category = db.categoryOf(item);
+  if (category) return colorVars(category.color);
+  const { id } = S.partOf(item.time);
+  return `--c:var(--${id});--ci:var(--${id}-ink)`;
+}
+
 /** Satu kegiatan. `onday` diisi kalau tampil di timeline sebuah tanggal. */
 function row(item, { onday = null, today, fk = `edit-${item.id}`, meta } = {}) {
   const done = onday !== null && db.isDone(item.id, onday);
   const pop = justDone === `${item.id}|${onday}`;
-  return h('li', { class: done ? 'row done' : 'row', style: `--c:var(--${S.partOf(item.time).id});--ci:var(--${S.partOf(item.time).id}-ink)` },
+  const category = db.categoryOf(item);
+  return h('li', { class: done ? 'row done' : 'row', style: itemColor(item) },
     h('span', { class: 'node' }, icon(iconFor(item.title))),
     h('div', { class: 'row-card' },
       h('button', {
         type: 'button', class: 'row-main', 'data-fk': fk,
-        'aria-label': `Ubah ${item.title}, pukul ${S.showTime(item.time)}`, onclick: () => openSheet(item),
+        'aria-label': `Ubah ${item.title}, pukul ${S.showTime(item.time)}${category ? `, kategori ${category.name}` : ''}`, onclick: () => openSheet(item),
       },
-      h('time', { datetime: item.time }, S.showTime(item.time)),
+      h('span', { class: 'row-top' }, h('time', { datetime: item.time }, S.showTime(item.time)), category && h('span', { class: 'tag' }, category.name)),
       h('span', { class: 'row-title' }, item.title),
       item.note && onday && h('span', { class: 'row-note' }, item.note),
       h('span', { class: 'row-meta' }, [meta, S.remindText(item.remind)].filter(Boolean).join(' · '))),
@@ -216,7 +227,7 @@ function todayView(now) {
       items.length > 0 && selected <= today && h('div', { class: 'progress' },
         h('p', {}, allDone ? 'Semua selesai, mantap!' : `${doneCount} dari ${items.length} selesai`),
         h('div', { class: 'bars', 'aria-hidden': 'true' }, items.map((i) => h('i', {
-          class: db.isDone(i.id, selected) && 'on', style: `--c:var(--${S.partOf(i.time).id})`,
+          class: db.isDone(i.id, selected) && 'on', style: itemColor(i),
         })))),
       groups.length ? groups : emptyDay(isToday)),
   ];
@@ -237,8 +248,27 @@ function emptyDay(isToday) {
 
 // ---------- Semua jadwal ----------
 
+let onlyCategory = null; // saringan di Semua jadwal
+
+/** Tombol saringan. Hanya kategori yang punya jadwal yang ditampilkan. */
+function categoryFilter() {
+  const used = db.state.categories.filter((c) => db.state.items.some((i) => i.category === c.id));
+  if (!used.some((c) => c.id === onlyCategory)) onlyCategory = null;
+  if (!used.length) return null;
+  const chip = (id, name, color) => h('button', {
+    type: 'button', class: 'chip', style: color && colorVars(color), 'aria-pressed': String(onlyCategory === id), 'data-fk': `saring-${id}`,
+    onclick: () => {
+      onlyCategory = id;
+      render();
+      view.querySelector('.filter [aria-pressed=true]').scrollIntoView({ block: 'nearest', inline: 'center' });
+    },
+  }, color && h('i', { class: 'swatch' }), name);
+  return h('div', { class: 'chips filter', role: 'group', 'aria-label': 'Saring kategori' }, chip(null, 'Semua'), used.map((c) => chip(c.id, c.name, c.color)));
+}
+
 function allView(now) {
-  const { items } = db.state;
+  const filter = categoryFilter();
+  const items = db.state.items.filter((i) => !onlyCategory || i.category === onlyCategory);
   const today = S.keyOf(now);
   const section = (title, list, meta) => (list.length ? h('section', { class: 'list' }, h('h2', {}, title),
     h('ul', {}, list.map((i) => row(i, { fk: `${title}-${i.id}`, meta: meta?.(i) })))) : null);
@@ -246,8 +276,8 @@ function allView(now) {
   const daily = items.filter((i) => i.repeat === 'daily' || i.days.length === 7).sort(S.byTime);
   const weekly = items.filter((i) => i.repeat === 'weekly' && i.days.length < 7).sort(S.byTime);
   return [
-    band(now, 'Semua jadwal', items.length ? `${items.length} jadwal tersimpan` : 'Jadwal rutin dan sekali pakai ada di sini'),
-    h('div', { class: 'body' }, !items.length && emptyDay(true),
+    band(now, 'Semua jadwal', items.length ? `${items.length} jadwal ${onlyCategory ? 'di kategori ini' : 'tersimpan'}` : 'Jadwal rutin dan sekali pakai ada di sini'),
+    h('div', { class: 'body' }, !items.length && emptyDay(true), filter,
     section('Setiap hari', daily),
     ...S.WEEK_ORDER.map((d) => section(S.DAY_NAMES[d], weekly.filter((i) => i.days.includes(d)), S.repeatText)),
     section('Tanggal tertentu', once.filter((i) => i.date >= today), S.repeatText),
@@ -285,6 +315,19 @@ function deviceCard() {
       !free && h('button', { type: 'button', class: 'btn primary', 'data-fk': 'baterai', onclick: openSetting('izinkanBaterai') }, 'Izinkan'),
       strict && h('button', { type: 'button', class: 'btn', 'data-fk': 'autostart', onclick: openSetting('mulaiOtomatis') }, 'Mulai otomatis'),
       strict && h('button', { type: 'button', class: 'btn', 'data-fk': 'info-app', onclick: openSetting('infoAplikasi') }, 'Info aplikasi')));
+}
+
+function categoryCard() {
+  const { categories, items } = db.state;
+  return h('section', { class: 'card' }, h('h2', {}, 'Kategori'),
+    h('p', {}, 'Tekan kategori untuk mengubah nama atau warnanya. Jadwal tanpa kategori memakai warna sesuai jamnya.'),
+    categories.length > 0 && h('ul', { class: 'cats' }, categories.map((c) => {
+      const count = items.filter((i) => i.category === c.id).length;
+      return h('li', { style: colorVars(c.color) }, h('button', { type: 'button', 'data-fk': `kategori-${c.id}`, onclick: () => openCategory(c) },
+        h('i', { class: 'swatch' }), h('span', {}, c.name), h('small', {}, count ? `${count} jadwal` : 'Belum dipakai'), icon('right')));
+    })),
+    categories.length < cats.MAX && h('div', { class: 'actions' },
+      h('button', { type: 'button', class: 'btn', 'data-fk': 'kategori-baru', onclick: () => openCategory() }, 'Tambah kategori')));
 }
 
 function choice(name, options, current, onpick) {
@@ -336,6 +379,7 @@ function settingsView(now) {
       h('p', {}, repeat ? `Nada diputar ${repeat} kali setiap pengingat berbunyi, atau berhenti saat kamu menekan Selesai atau Tunda.`
         : `Nada terus berbunyi sampai kamu menekan Selesai atau Tunda${native.isNative ? ', atau membuka panel notifikasi' : ''}. Paling lama ${sound.MAX_MINUTES} menit.`),
       choice('Ulangi nada', db.REPEATS.map((n) => [String(n), REPEAT_LABEL[n]]), String(repeat), (v) => { sound.stop(); db.update((s) => { s.settings.repeat = Number(v); }); })),
+    categoryCard(),
     h('section', { class: 'card' }, h('h2', {}, 'Tampilan'),
       choice('Tema', [['auto', 'Ikuti HP'], ['light', 'Terang'], ['dark', 'Gelap']], settings.theme, (v) => db.update((s) => { s.settings.theme = v; }))),
     h('section', { class: 'card' }, h('h2', {}, 'Backup'),
@@ -420,6 +464,69 @@ function setError(name, on) {
   form.querySelectorAll(`[name=${name}]`).forEach((el) => (on ? el.setAttribute('aria-invalid', 'true') : el.removeAttribute('aria-invalid')));
 }
 
+// ---------- Kategori ----------
+
+/** Pilihan kategori di formulir jadwal. */
+function drawCategories(current) {
+  const option = (id, name, color) => {
+    const input = h('input', { type: 'radio', name: 'category', value: id });
+    input.checked = id === (current ?? '');
+    return h('label', { class: 'chip', style: color && colorVars(color) }, input, color && h('i', { class: 'swatch' }), h('span', {}, name));
+  };
+  const { categories } = db.state;
+  if (!categories.some((c) => c.id === current)) current = null;
+  $('f-category').replaceChildren(option('', 'Tanpa'), ...categories.map((c) => option(c.id, c.name, c.color)),
+    ...(categories.length < cats.MAX ? [h('button', { type: 'button', class: 'chip', onclick: () => openCategory(null, drawCategories) }, icon('plus'), 'Baru')] : []));
+}
+
+const catDialog = $('cat');
+const catForm = $('cat-form');
+let editingCategory = null;
+let afterCategory = null; // dipanggil dengan ID kategori yang baru disimpan
+
+function setNameError(text) {
+  $('e-name').textContent = text;
+  $('e-name').hidden = !text;
+  if (text) $('c-name').setAttribute('aria-invalid', 'true'); else $('c-name').removeAttribute('aria-invalid');
+}
+
+function openCategory(category = null, onsaved = null) {
+  editingCategory = category;
+  afterCategory = onsaved;
+  setNameError('');
+  $('cat-title').textContent = category ? 'Ubah kategori' : 'Kategori baru';
+  $('cat-delete').hidden = !category;
+  $('c-name').value = category?.name ?? '';
+  const color = category?.color ?? cats.freeColor(db.state.categories);
+  $('c-colors').replaceChildren(...cats.COLORS.map(([id, name]) => {
+    const input = h('input', { type: 'radio', name: 'color', value: id, 'aria-label': name });
+    input.checked = id === color;
+    return h('label', { style: colorVars(id), title: name }, input, h('span', {}, icon('check')));
+  }));
+  catDialog.showModal();
+  if (!category) $('c-name').focus();
+}
+
+catForm.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const name = $('c-name').value.trim();
+  const problem = !name ? 'Isi nama kategorinya dulu.' : cats.nameTaken(db.state.categories, name, editingCategory?.id) ? 'Nama ini sudah dipakai.' : '';
+  setNameError(problem);
+  if (problem) { $('c-name').focus(); return; }
+  const id = editingCategory?.id ?? db.newId();
+  const ok = db.saveCategory({ id, name, color: catForm.querySelector('[name=color]:checked').value });
+  closeDialog(catDialog);
+  if (ok) afterCategory?.(id);
+  saved(ok, 'Kategori disimpan');
+});
+$('cat-delete').addEventListener('click', () => {
+  const { id, name } = editingCategory;
+  closeDialog(catDialog);
+  const undo = db.removeCategory(id);
+  saved(!!undo, `Kategori "${name}" dihapus, jadwalnya tetap ada`, undo);
+});
+$('cat-close').addEventListener('click', () => closeDialog(catDialog));
+
 function openSheet(item = null, idea = null) {
   editing = item;
   const now = new Date();
@@ -438,6 +545,7 @@ function openSheet(item = null, idea = null) {
   form.querySelectorAll('[name=days]').forEach((el) => { el.checked = days.includes(Number(el.value)); });
   form.remind.value = item ? String(item.remind ?? '') : '0';
   form.note.value = item?.note ?? '';
+  drawCategories(item?.category ?? null);
   syncRepeat();
   sheet.showModal();
   sheet.scrollTop = 0;
@@ -466,6 +574,7 @@ form.addEventListener('submit', (e) => {
     start: editing?.start ?? S.keyOf(now),
     remind: form.remind.value === '' ? null : Number(form.remind.value),
     note: form.note.value,
+    category: form.querySelector('[name=category]:checked')?.value,
     updatedAt: +now,
   });
   if (!item) { setError('date', true); return; }
@@ -486,11 +595,13 @@ $('delete').addEventListener('click', () => {
   saved(db.removeItem(item.id), `"${item.title}" dihapus`, () => db.saveItem(item));
 });
 $('close').addEventListener('click', () => closeDialog(sheet));
-sheet.addEventListener('pointerdown', (e) => {
-  if (e.target !== sheet) return;
-  const r = sheet.getBoundingClientRect();
-  if (e.clientY < r.top || e.clientY > r.bottom || e.clientX < r.left || e.clientX > r.right) closeDialog(sheet);
-});
+for (const dialog of [sheet, catDialog]) {
+  dialog.addEventListener('pointerdown', (e) => {
+    if (e.target !== dialog) return;
+    const r = dialog.getBoundingClientRect();
+    if (e.clientY < r.top || e.clientY > r.bottom || e.clientX < r.left || e.clientX > r.right) closeDialog(dialog);
+  });
+}
 $('add').addEventListener('click', () => openSheet());
 
 // ---------- Pesan ----------
@@ -498,7 +609,8 @@ $('add').addEventListener('click', () => openSheet());
 let toastTimer;
 const stack = $('stack');
 /** Pesan harus ikut masuk ke dialog yang terbuka, karena dialog menutupi halaman. */
-const placeStack = () => (document.querySelector('dialog[open]') ?? document.body).append(stack);
+const topDialog = () => [...document.querySelectorAll('dialog[open]')].at(-1); // formulir kategori bisa terbuka di atas formulir jadwal
+const placeStack = () => (topDialog() ?? document.body).append(stack);
 document.querySelectorAll('dialog').forEach((d) => d.addEventListener('close', placeStack)); // tombol Esc atau Kembali
 function closeDialog(dialog) { dialog.close(); placeStack(); }
 
@@ -584,7 +696,7 @@ sound.onState(() => {
   document.body.classList.toggle('ringing', sound.playing() !== null);
   if (route() === '#pengaturan') render();
 });
-window.addEventListener('hashchange', () => { if (!$('alerts').children.length) sound.stop(); render(); scrollTo(0, 0); });
+window.addEventListener('hashchange', () => { if (!$('alerts').children.length) sound.stop(); onlyCategory = null; render(); scrollTo(0, 0); });
 for (const type of ['pointerdown', 'keydown']) document.addEventListener(type, sound.unlock, { passive: true });
 
 if ('serviceWorker' in navigator && !native.isNative) {
@@ -609,7 +721,7 @@ native.start({
   onUpdated: (version) => toast(`Harianku sudah diperbarui ke ${version}`),
   /** Tombol Kembali. Mengembalikan false kalau sudah di halaman utama. */
   onBack() {
-    const dialog = document.querySelector('dialog[open]');
+    const dialog = topDialog();
     if (dialog) { closeDialog(dialog); return true; }
     if (route() === '#hari-ini') return false;
     location.hash = '#hari-ini';

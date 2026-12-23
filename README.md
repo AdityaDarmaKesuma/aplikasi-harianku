@@ -10,6 +10,7 @@ Aplikasi web untuk menyusun jadwal harian, lengkap dengan pengingat dan nada. Ta
 
 - Jadwal sekali, setiap hari, atau hari tertentu, dengan catatan
 - Pengingat tepat waktu sampai 30 menit sebelumnya, bisa ditandai selesai atau ditunda 10 menit
+- Kategori dengan nama dan warna sendiri
 - 12 pilihan nada yang bisa berulang 1, 3, 5, 10 kali, atau sampai dimatikan
 - Tampilan langit yang berubah mengikuti jam, tema terang dan gelap
 - Bisa dibuka tanpa internet setelah kunjungan pertama
@@ -101,6 +102,7 @@ Jadwal disimpan di `localStorage` browser dan tidak dikirim ke mana pun. Akibatn
 | `www/style.css` | Warna dan tampilan |
 | `www/js/app.js` | Halaman, tombol, dan alur aplikasi |
 | `www/js/schedule.js` | Perhitungan tanggal, pengulangan, dan pengingat |
+| `www/js/categories.js` | Kategori jadwal dan warnanya |
 | `www/js/store.js` | Penyimpanan, backup, dan pemulihan |
 | `www/js/reminders.js` | Notifikasi dan penundaan |
 | `www/js/native.js` | Penghubung ke alarm Android, hanya dipakai di APK |
