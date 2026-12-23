@@ -179,7 +179,7 @@ function versionCard() {
 
 /** Mencari versi baru lalu menyiapkannya. Aman dipanggil berkali-kali. */
 async function lookForUpdate() {
-  await update.check();
+  await update.check(native.latestVersion);
   await native.prepareUpdate(update.available(native.appVersion()));
   render();
 }

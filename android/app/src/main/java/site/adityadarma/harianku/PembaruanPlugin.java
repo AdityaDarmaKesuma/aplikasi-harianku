@@ -32,6 +32,8 @@ import java.security.PublicKey;
 import java.security.cert.CertificateFactory;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 import org.json.JSONException;
@@ -47,7 +49,7 @@ import org.json.JSONObject;
 @CapacitorPlugin(name = "Pembaruan")
 public class PembaruanPlugin extends Plugin {
 
-    private static final String RELEASES = "https://github.com/AdityaDarmaKesuma/aplikasi-harianku/releases/download/v";
+    private static final String RELEASES = "https://github.com/AdityaDarmaKesuma/aplikasi-harianku/releases/";
     private static final String VERSION = "\\d{1,4}\\.\\d{1,4}\\.\\d{1,4}";
     private static final int MAX_BYTES = 10 * 1024 * 1024;
     private static final int TRIAL_MS = 20_000;
@@ -140,6 +142,32 @@ public class PembaruanPlugin extends Plugin {
         call.resolve(result);
     }
 
+    /**
+     * Nomor versi rilis terakhir, dibaca dari alamat tujuan halaman "latest". Tidak lewat API GitHub, karena API itu
+     * dibatasi 60 kali per jam untuk satu alamat internet, sedangkan pengguna data seluler sering berbagi alamat.
+     */
+    @PluginMethod
+    public void terbaru(PluginCall call) {
+        worker.execute(() -> {
+            try {
+                HttpURLConnection connection = open(RELEASES + "latest");
+                try {
+                    connection.setInstanceFollowRedirects(false);
+                    connection.setRequestMethod("HEAD");
+                    Matcher tag = Pattern.compile("/releases/tag/v(" + VERSION + ")$").matcher(String.valueOf(connection.getHeaderField("Location")));
+                    if (!tag.find()) throw new IOException("Jawaban " + connection.getResponseCode());
+                    JSObject result = new JSObject();
+                    result.put("versi", tag.group(1));
+                    call.resolve(result);
+                } finally {
+                    connection.disconnect();
+                }
+            } catch (IOException e) {
+                call.reject("Versi terbaru belum bisa dibaca: " + e.getMessage(), e);
+            }
+        });
+    }
+
     /** Mengunduh dan memeriksa. Hasil siap=false berarti versi ini harus dipasang lewat APK. Gagal jaringan = ditolak (reject). */
     @PluginMethod
     public void siapkan(PluginCall call) {
@@ -148,7 +176,7 @@ public class PembaruanPlugin extends Plugin {
             call.reject("Nomor versi tidak dikenali");
             return;
         }
-        String address = RELEASES + version + "/";
+        String address = RELEASES + "download/v" + version + "/";
         boolean debug = (getContext().getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
         String from = debug ? call.getString("alamat", address) : address; // alamat lain hanya untuk pengujian
         worker.execute(() -> {
@@ -236,11 +264,16 @@ public class PembaruanPlugin extends Plugin {
         return reason;
     }
 
-    /** Isi berkas, atau null kalau berkasnya memang tidak ada di sana. */
-    private static byte[] download(String address) throws IOException {
+    private static HttpURLConnection open(String address) throws IOException {
         HttpURLConnection connection = (HttpURLConnection) new URL(address).openConnection();
         connection.setConnectTimeout(15_000);
         connection.setReadTimeout(20_000);
+        return connection;
+    }
+
+    /** Isi berkas, atau null kalau berkasnya memang tidak ada di sana. */
+    private static byte[] download(String address) throws IOException {
+        HttpURLConnection connection = open(address);
         try {
             int status = connection.getResponseCode();
             if (status == 404) return null;

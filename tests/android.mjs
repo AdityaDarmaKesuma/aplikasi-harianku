@@ -233,7 +233,7 @@ async function stacked() {
 /** Pemberitahuan versi baru: nomornya dibaca dari GitHub, tombolnya membuka halaman unduhan di browser. */
 async function updateNotice(app) {
   const card = () => app.run(`document.querySelector('[data-fk="unduh-versi"]')?.closest('.card').textContent ?? ''`);
-  const latest = await until(() => app.run(`import('/js/update.js').then(async (u) => { await u.check(); return u.available('0.0.1'); })`), 30, 5000);
+  const latest = await until(() => app.run(`Promise.all([import('/js/update.js'), import('/js/native.js')]).then(async ([u, n]) => { await u.check(n.latestVersion); return u.available('0.0.1') ?? await n.latestVersion().catch((e) => e.message); })`), 30, 5000);
   check('nomor versi terbaru terbaca dari GitHub', /^\d+\.\d+\.\d+$/.test(latest ?? ''), latest);
   const pretend = (tag) => app.run(`localStorage.setItem('harianku:versi', JSON.stringify({ at: Date.now(), latest: '${tag}' })); setTimeout(() => location.reload(), 100); 1`);
   await pretend('v0.0.1');

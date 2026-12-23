@@ -1,5 +1,4 @@
 // Pemberitahuan versi baru, hanya dipakai di versi APK. Yang dibaca hanya nomor versi terakhir di GitHub.
-const LATEST = 'https://api.github.com/repos/AdityaDarmaKesuma/aplikasi-harianku/releases/latest';
 export const DOWNLOAD = 'https://harianku.adityadarma.site/download/';
 const KEY = 'harianku:versi';
 const EVERY = 12 * 60 * 60_000;
@@ -30,12 +29,11 @@ export const hide = (version) => write({ hidden: version });
 
 let busy = false;
 /** Memeriksa paling sering tiap 12 jam. Kalau gagal (misalnya offline), dicoba lagi saat aplikasi dibuka. */
-export async function check(now = Date.now()) {
+export async function check(readLatest, now = Date.now()) {
   if (busy || (now >= saved.at && now - saved.at < EVERY)) return;
   busy = true;
   try {
-    const res = await fetch(LATEST, { headers: { accept: 'application/vnd.github+json' } });
-    const { tag_name: tag } = res.ok ? await res.json() : {};
-    if (parts(tag)) write({ at: now, latest: tag });
+    const latest = await readLatest();
+    if (parts(latest)) write({ at: now, latest });
   } catch { /* tidak ada internet */ } finally { busy = false; }
 }

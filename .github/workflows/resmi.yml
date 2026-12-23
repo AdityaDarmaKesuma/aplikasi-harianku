@@ -41,7 +41,7 @@ jobs:
             fi
             printf '%s' "$KUNCI_APK" | tr -d '[:space:]' | base64 -d > "$FILE_KUNCI"
           else
-            VERSI=0.0.1
+            VERSI=99.0.0 # lebih tinggi dari semua rilis, supaya kartu versi baru tidak menggeser tombol yang diuji
             export SANDI_KUNCI=sekali-pakai SANDI_UJI=sekali-pakai FOLDER_KUNCI="$RUNNER_TEMP"
             node tools/buat-kunci.mjs
             mv "$RUNNER_TEMP/harianku.p12" "$FILE_KUNCI"

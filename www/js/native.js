@@ -156,6 +156,9 @@ export function paintBars(theme) {
   SystemBars.setStyle({ bar: 'NavigationBar', style: theme === 'dark' || !behindBars ? 'DARK' : 'LIGHT' });
 }
 
+/** Nomor versi terakhir yang terbit di GitHub. */
+export const latestVersion = async () => (await Pembaruan.terbaru()).versi;
+
 let prepared = { version: null, how: null };
 /** Cara memasang versi baru: 'langsung' (sudah diunduh, tinggal ditekan), 'apk', atau null kalau belum diketahui. */
 export const howToUpdate = (next) => (prepared.version === next ? prepared.how : null);
