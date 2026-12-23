@@ -239,6 +239,9 @@ form { display: grid; gap: 18px; }
 .sheet-head { display: flex; align-items: center; justify-content: space-between; margin: -6px -10px -8px 0; }
 .sheet-foot { display: flex; justify-content: flex-end; gap: 8px; }
 .sheet-foot.wrap { flex-wrap: wrap; }
+/* Tombol simpan selalu terlihat, walaupun formulirnya lebih tinggi dari layar. */
+#sheet, #cat { padding-bottom: 0; scroll-padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+form > .sheet-foot { position: sticky; bottom: 0; z-index: 1; margin: -6px -20px 0; padding: 12px 20px calc(16px + env(safe-area-inset-bottom)); background: var(--surface); box-shadow: 0 -1px 0 var(--line); }
 .sheet-foot .danger { margin-right: auto; }
 form .primary { flex: 1; min-height: 52px; }
 .field label, .field legend { display: block; font-weight: 650; margin-bottom: 6px; padding: 0; }

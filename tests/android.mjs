@@ -322,13 +322,17 @@ async function endless() {
   await wakePhone();
 }
 
+const screen = () => { sh('uiautomator dump /sdcard/ui.xml'); return sh('cat /sdcard/ui.xml'); };
+
+/** Mengetuk tulisan di layar. Tombol yang berada di luar layar dianggap tidak ada, karena pengguna juga tidak bisa menekannya. */
 async function tap(text) {
+  const height = Number(sh('wm size').match(/x(\d+)\s*$/)?.[1]);
   const box = await until(() => {
-    sh('uiautomator dump /sdcard/ui.xml');
-    return sh('cat /sdcard/ui.xml').match(new RegExp(`(?:text|content-desc)="[^"]*${text}[^"]*"[^>]*bounds="\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]"`));
+    const found = screen().match(new RegExp(`(?:text|content-desc)="[^"]*${text}[^"]*"[^>]*bounds="\\[(-?\\d+),(-?\\d+)\\]\\[(-?\\d+),(-?\\d+)\\]"`))?.slice(1).map(Number);
+    return found && found[1] >= 0 && found[3] - found[1] > 20 && found[3] <= height && found;
   }, 40);
   if (!box) return false;
-  const [x1, y1, x2, y2] = box.slice(1).map(Number);
+  const [x1, y1, x2, y2] = box;
   sh(`input tap ${(x1 + x2) / 2} ${(y1 + y2) / 2}`);
   await wait(2000);
   return true;
@@ -484,7 +488,9 @@ async function official() {
     `${flags} | ${runAs} | emulator: ${sh('getprop ro.build.type').trim()}`);
   check('contoh jadwal bisa dipilih', await tap('Sarapan'));
   shot('1-formulir');
-  check('jadwal bisa disimpan', await tap('Simpan jadwal'));
+  const tapped = await tap('Simpan jadwal');
+  const ui = screen();
+  check('jadwal bisa disimpan', tapped && ui.includes('Sarapan') && !ui.includes('Simpan jadwal'), tapped ? '' : 'tombolnya tidak terlihat di layar');
   await wait(4000);
   shot('2-tersimpan');
   const count = sh('dumpsys alarm').split('\n').filter((l) => /RTC_WAKEUP|ELAPSED/.test(l) && l.includes(`${APP}}`)).length
@@ -506,6 +512,21 @@ async function main() {
   check('izin notifikasi dan alarm tepat waktu', web.izin === 'granted' && web.alarm === 'granted');
   check('halaman tidak melebar', !web.geser);
   shot('1-kosong');
+
+  // Tombol simpan harus terlihat dan bisa ditekan tanpa menggulir, dan kategorinya ikut tersimpan.
+  const form = JSON.parse(await app.run(`(async () => {
+    const pause = () => new Promise((r) => setTimeout(r, 400));
+    document.querySelector('.ideas button').click(); await pause();
+    document.querySelector('#f-category [value=ibadah]').click();
+    const b = document.querySelector('#form .primary'), r = b.getBoundingClientRect();
+    const seen = r.top >= 0 && r.bottom <= innerHeight && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === b;
+    b.click(); await pause();
+    const db = await import('/js/store.js'), item = db.state.items[0];
+    const label = document.querySelector('.tag')?.textContent;
+    if (item) db.removeItem(item.id);
+    return JSON.stringify({ seen, category: item?.category, label, open: document.querySelectorAll('dialog[open]').length, bottom: Math.round(r.bottom), height: innerHeight });
+  })()`));
+  check('tombol simpan terlihat dan kategori tersimpan', form.seen && form.category === 'ibadah' && form.label === 'Ibadah' && !form.open, JSON.stringify(form));
 
   // Jadwal rutin harus terpasang berhari-hari ke depan, lalu hilang saat dihapus.
   await save(app, 'Rutin', 5, `{ repeat: 'daily', start: '2026-01-01' }`);
