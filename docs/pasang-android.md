@@ -43,9 +43,11 @@ Oppo, Realme, Vivo, dan Huawei punya pengaturan serupa. Nama menunya bisa sediki
 
 ## Memperbarui
 
-Mulai versi 1.1.0, Harianku memberi tahu saat ada versi baru. Pembaruannya tetap kamu pasang sendiri:
+Mulai versi 1.2.0, sebagian besar pembaruan cukup dengan menekan **Perbarui** di pemberitahuannya. Aplikasinya memuat ulang sebentar dan jadwalmu tetap ada.
 
-1. Tekan **Unduh** di pemberitahuannya, atau buka [harianku.adityadarma.site/download](https://harianku.adityadarma.site/download/).
+Kalau tombolnya **Unduh**, berarti APK-nya perlu dipasang:
+
+1. Tekan **Unduh**, atau buka [harianku.adityadarma.site/download](https://harianku.adityadarma.site/download/).
 2. Pasang filenya langsung di atas versi lama. Jadwalmu tetap ada.
 3. Buka Harianku sekali, supaya semua pengingat dipasang ulang dengan versi baru.
 

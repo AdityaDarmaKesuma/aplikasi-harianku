@@ -144,24 +144,44 @@ function notifCard() {
       h('button', { type: 'button', class: 'btn', 'data-fk': 'notif-no', onclick: () => db.update((s) => { s.settings.hideNotifCard = true; }) }, 'Nanti saja')));
 }
 
-const downloadLink = () => h('a', { class: 'btn primary', href: update.DOWNLOAD, 'data-fk': 'unduh-versi' }, 'Unduh');
-const UPDATE_TEXT = 'Pasang langsung di atas versi lama, jadwalmu tetap ada.';
+/** Kalimat dan tombol untuk versi baru, sesuai cara memasangnya. */
+function updateParts(next) {
+  if (native.howToUpdate(next) !== 'langsung') {
+    return ['sudah tersedia. Pasang langsung di atas versi lama, jadwalmu tetap ada.',
+      h('a', { class: 'btn primary', href: update.DOWNLOAD, 'data-fk': 'unduh-versi' }, 'Unduh')];
+  }
+  return ['sudah siap. Tidak perlu memasang APK, jadwalmu tetap ada.',
+    h('button', { type: 'button', class: 'btn primary', 'data-fk': 'perbarui', onclick: applyUpdate(next) }, 'Perbarui')];
+}
+const applyUpdate = (next) => async (e) => {
+  e.currentTarget.disabled = true;
+  try { await native.applyUpdate(next); } catch { render(); toast('Belum bisa diperbarui. Coba buka ulang aplikasinya.'); }
+};
 
 function updateCard() {
   const next = native.isNative && update.available(native.appVersion());
-  if (!next || update.isHidden(next)) return null;
+  if (!next || update.isHidden(next) || !native.howToUpdate(next)) return null;
+  const [text, button] = updateParts(next);
   return h('section', { class: 'card' },
-    h('p', {}, h('strong', {}, `Harianku ${next} sudah tersedia.`), ` ${UPDATE_TEXT}`),
-    h('div', { class: 'actions' }, downloadLink(),
+    h('p', {}, h('strong', {}, `Harianku ${next}`), ` ${text}`),
+    h('div', { class: 'actions' }, button,
       h('button', { type: 'button', class: 'btn', 'data-fk': 'versi-nanti', onclick: () => { update.hide(next); render(); } }, 'Nanti saja')));
 }
 
 function versionCard() {
   if (!native.isNative || !native.appVersion()) return null;
   const next = update.available(native.appVersion());
+  const [text, button] = next ? updateParts(next) : [];
   return h('section', { class: 'card' }, h('h2', {}, 'Versi aplikasi'),
-    h('p', {}, `Terpasang: ${native.appVersion()}.`, next && ` Versi ${next} sudah tersedia. ${UPDATE_TEXT}`),
-    next && h('div', { class: 'actions' }, downloadLink()));
+    h('p', {}, `Terpasang: ${native.appVersion()}.`, next && ` Versi ${next} ${text}`),
+    next && h('div', { class: 'actions' }, button));
+}
+
+/** Mencari versi baru lalu menyiapkannya. Aman dipanggil berkali-kali. */
+async function lookForUpdate() {
+  await update.check();
+  await native.prepareUpdate(update.available(native.appVersion()));
+  render();
 }
 
 function todayView(now) {
@@ -585,7 +605,8 @@ remind.startTicker(tick);
 tick();
 native.start({
   onAction: act,
-  onChange() { render(); update.check().then(render); },
+  onChange() { render(); lookForUpdate(); },
+  onUpdated: (version) => toast(`Harianku sudah diperbarui ke ${version}`),
   /** Tombol Kembali. Mengembalikan false kalau sudah di halaman utama. */
   onBack() {
     const dialog = document.querySelector('dialog[open]');

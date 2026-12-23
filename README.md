@@ -79,7 +79,9 @@ APK dibuat dan diuji oleh GitHub Actions (`.github/workflows/apk.yml`). APK perc
 ### Menerbitkan versi resmi
 
 1. Sekali saja: jalankan `node tools/buat-kunci.mjs`, lalu isi secret `KUNCI_APK` dan `SANDI_KUNCI` di **Settings → Secrets and variables → Actions**. Simpan file kunci dan sandinya. Kalau hilang, pembaruan tidak bisa dipasang di HP pengguna.
-2. Setiap rilis: buat tag versi, misalnya `git tag v1.0.0` lalu `git push origin v1.0.0`. GitHub Actions (`.github/workflows/resmi.yml`) membuat, menguji, lalu menerbitkan APK-nya.
+2. Setiap rilis: buat tag versi, misalnya `git tag v1.0.0` lalu `git push origin v1.0.0`. GitHub Actions (`.github/workflows/resmi.yml`) membuat, menguji, lalu menerbitkan APK dan paket halamannya.
+
+Aplikasi yang sudah terpasang memperbarui halamannya sendiri dari paket itu (`tampilan.zip`), selama bagian Android-nya tidak berubah. Kalau isi `android/`, `patches/`, `capacitor.config.json`, atau pustakanya berubah, pengguna diarahkan mengunduh APK. Ini ditentukan otomatis oleh `tools/buat-pembaruan.mjs`. Paketnya ditandatangani dengan kunci APK, dan halaman yang gagal dibuka dikembalikan ke versi sebelumnya.
 
 Kalau nada di `www/js/sound.js` diubah, jalankan `node tools/buat-nada.mjs` untuk memperbarui file suaranya.
 
@@ -87,7 +89,7 @@ Kalau nada di `www/js/sound.js` diubah, jalankan `node tools/buat-nada.mjs` untu
 
 Jadwal disimpan di `localStorage` browser dan tidak dikirim ke mana pun. Akibatnya:
 
-- Versi APK memeriksa nomor versi terbaru di GitHub, paling sering tiap 12 jam. Jadwalmu tidak ikut dikirim.
+- Versi APK memeriksa nomor versi terbaru di GitHub, paling sering tiap 12 jam, lalu mengunduh pembaruan halamannya kalau ada. Jadwalmu tidak ikut dikirim.
 - Jadwal tidak tersinkron antar perangkat atau antar browser.
 - Jadwal hilang kalau data browser dihapus. Unduh backup lewat **Pengaturan → Unduh backup**, lalu pulihkan di perangkat lain dengan **Pulihkan backup**.
 
@@ -109,6 +111,7 @@ Jadwal disimpan di `localStorage` browser dan tidak dikirim ke mana pun. Akibatn
 | `android/` | Proyek Android |
 | `tests/android.mjs` | Uji pengingat di emulator Android |
 | `www/download/` | Halaman unduhan APK |
+| `tools/buat-pembaruan.mjs` | Pembuat paket pembaruan halaman |
 | `tools/buat-kunci.mjs` | Pembuat kunci tanda tangan APK resmi |
 
 Jalankan tes dengan `npm test`.

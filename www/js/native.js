@@ -6,7 +6,7 @@ import { MAX_MINUTES } from './sound.js';
 
 const cap = window.Capacitor;
 export const isNative = cap?.isNativePlatform?.() === true;
-const { LocalNotifications, App, SystemBars, Filesystem, Share, Perangkat } = cap?.Plugins ?? {};
+const { LocalNotifications, App, SystemBars, Filesystem, Share, Perangkat, Pembaruan } = cap?.Plugins ?? {};
 
 const TEST_ID = 1;
 const TEST_DELAY = 10_000;
@@ -14,7 +14,7 @@ const TEST_DELAY = 10_000;
 let permissionNow = 'default';
 export const permission = () => permissionNow;
 let version = '';
-/** Nomor versi yang terpasang, misalnya 1.1.0. */
+/** Nomor versi yang sedang dipakai, misalnya 1.2.0. Bisa lebih baru dari APK-nya kalau halamannya sudah diperbarui. */
 export const appVersion = () => version;
 let device = { merek: '', bebasBaterai: true };
 export const deviceInfo = () => device;
@@ -156,10 +156,24 @@ export function paintBars(theme) {
   SystemBars.setStyle({ bar: 'NavigationBar', style: theme === 'dark' || !behindBars ? 'DARK' : 'LIGHT' });
 }
 
-export async function start({ onAction, onBack, onChange }) {
+let prepared = { version: null, how: null };
+/** Cara memasang versi baru: 'langsung' (sudah diunduh, tinggal ditekan), 'apk', atau null kalau belum diketahui. */
+export const howToUpdate = (next) => (prepared.version === next ? prepared.how : null);
+/** Mengunduh versi baru diam-diam. Kalau tidak ada internet, dicoba lagi saat aplikasi dibuka. */
+export async function prepareUpdate(next) {
+  if (!next || howToUpdate(next)) return;
+  try {
+    const { siap } = await Pembaruan.siapkan({ versi: next });
+    prepared = { version: next, how: siap ? 'langsung' : 'apk' };
+  } catch { /* belum bisa diunduh */ }
+}
+/** Memuat ulang aplikasi dengan halaman baru. */
+export const applyUpdate = (next) => Pembaruan.pasang({ versi: next });
+
+export async function start({ onAction, onBack, onChange, onUpdated }) {
   if (!isNative) return;
   document.documentElement.classList.add('native');
-  ({ version } = await App.getInfo());
+  ({ versi: version } = await Pembaruan.info());
   App.addListener('backButton', () => { if (!onBack()) App.minimizeApp(); });
   await LocalNotifications.registerActionTypes({
     types: [{ id: 'pengingat', actions: [{ id: 'done', title: 'Selesai' }, { id: 'snooze', title: 'Tunda 10 menit' }] }],
@@ -172,4 +186,7 @@ export async function start({ onAction, onBack, onChange }) {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) update(); });
   await update();
   await cleanUp();
+  // Tanpa kabar ini, halaman yang baru diperbarui dianggap rusak dan dikembalikan ke versi sebelumnya.
+  const { baru } = await Pembaruan.berhasil();
+  if (baru) onUpdated(version);
 }

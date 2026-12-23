@@ -49,7 +49,8 @@ jobs:
           IFS=. read -r a b c <<< "$VERSI"
           cd android
           chmod +x gradlew
-          ./gradlew assembleRelease -PversiNama="$VERSI" -PversiKode=$((a * 10000 + b * 100 + c)) --console=plain
+          ./gradlew assembleRelease -PversiNama="$VERSI" -PversiKode=$((a * 10000 + b * 100 + c)) -Pmesin="$(node ../tools/buat-pembaruan.mjs mesin)" --console=plain
+          (cd .. && node tools/buat-pembaruan.mjs paket "$VERSI")
           rm -f "$FILE_KUNCI"
           cp app/build/outputs/apk/release/app-release.apk ../Harianku.apk
           TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
@@ -58,7 +59,10 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: Harianku
-          path: Harianku.apk
+          path: |
+            Harianku.apk
+            tampilan.zip
+            tampilan.zip.sig
 
   uji:
     name: Uji APK resmi
@@ -99,4 +103,33 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: Harianku
-      - run: gh release create "$GITHUB_REF_NAME" Harianku.apk --verify-tag --title "Harianku ${GITHUB_REF_NAME#v}" --notes-file docs/pasang-android.md
+      - run: gh release create "$GITHUB_REF_NAME" Harianku.apk tampilan.zip tampilan.zip.sig --verify-tag --title "Harianku ${GITHUB_REF_NAME#v}" --notes-file docs/pasang-android.md
+
+  lanjut:
+    name: Perbarui dari versi sebelumnya
+    needs: terbit
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Ambil rilis sebelumnya
+        run: |
+          LAMA=$(gh release list --exclude-pre-releases --exclude-drafts --json tagName --jq '.[].tagName' | grep -vx "$GITHUB_REF_NAME" | sort -V | tail -1)
+          mesin() { gh release download "$1" -p tampilan.zip -O "$1.zip" 2> /dev/null && unzip -p "$1.zip" pembaruan.json | jq -r .mesin || echo "tanpa-$1"; }
+          gh release download "$LAMA" -p Harianku.apk -O lama.apk
+          [ "$(mesin "$LAMA")" = "$(mesin "$GITHUB_REF_NAME")" ] && CARA=langsung || CARA=apk
+          echo "::notice title=Pembaruan::Dari $LAMA ke $GITHUB_REF_NAME, cara: $CARA"
+          echo "CARA=$CARA" >> "$GITHUB_ENV"
+      - uses: ./.github/actions/emulator
+      - run: node tests/android.mjs lama.apk lanjut "${GITHUB_REF_NAME#v}" "$CARA"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: hasil-uji-lanjut
+          path: hasil-uji

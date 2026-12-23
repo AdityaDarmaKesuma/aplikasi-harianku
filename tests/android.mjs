@@ -1,14 +1,18 @@
-// Uji pengingat di Android sungguhan atau emulator: node tests/android.mjs <file.apk> [ulang|tumpuk|terus|resmi]
+// Uji pengingat di Android sungguhan atau emulator: node tests/android.mjs <file.apk> [ulang|tumpuk|terus|pembaruan|resmi|lanjut]
 // "ulang" membunyikan pengingat dan menekan tombol Kembali berkali-kali, untuk mencari masalah yang kadang muncul.
 // "tumpuk" membiarkan beberapa pengingat menumpuk, semuanya harus tetap berbunyi.
 // "terus" menguji pilihan nada "Sampai dimatikan".
+// "pembaruan" mengganti halaman tanpa memasang APK, termasuk paket palsu dan paket rusak.
+// "lanjut" memperbarui APK resmi yang lama ke rilis terbaru lewat layar, persis seperti pengguna.
 // "resmi" menguji APK resmi lewat layar, karena halamannya tidak bisa dibuka dari luar.
 // Aplikasinya dimatikan dulu, jadi yang diuji adalah alarm Android, bukan halamannya.
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { engine, pack } from '../tools/buat-pembaruan.mjs';
 
 const [apk, mode = 'utama'] = process.argv.slice(2);
-const APP = `site.adityadarma.harianku${mode === 'resmi' ? '' : '.uji'}`;
+const APP = `site.adityadarma.harianku${['resmi', 'lanjut'].includes(mode) ? '' : '.uji'}`;
 const shots = 'hasil-uji';
 mkdirSync(shots, { recursive: true });
 
@@ -330,6 +334,145 @@ async function tap(text) {
   return true;
 }
 
+/** Paket uji disajikan dari komputer ini. Aplikasinya mengambil lewat adb reverse. */
+async function liveUpdate() {
+  const trial = { keystore: 'android/app/uji.keystore', password: 'android' };
+  const offline = new Set();
+  const server = createServer((req, res) => {
+    const file = `paket${req.url}`;
+    const ok = !offline.has(req.url.split('/')[1]) && existsSync(file);
+    res.writeHead(ok ? 200 : 503);
+    res.end(ok ? readFileSync(file) : '');
+  }).listen(8099, '127.0.0.1');
+  adb('reverse', 'tcp:8099', 'tcp:8099');
+  const make = (version, options = {}) => {
+    mkdirSync(`paket/${version}`, { recursive: true });
+    pack({ version, out: `paket/${version}`, ...trial, ...options });
+  };
+  const mark = (version) => (web) => writeFileSync(`${web}/index.html`, readFileSync(`${web}/index.html`, 'utf8').replace('</head>', `<meta name="uji" content="${version}"></head>`));
+  const broken = (web) => writeFileSync(`${web}/js/app.js`, 'throw new Error("sengaja dirusak");');
+  const prepare = (app, version) => app.run(`Capacitor.Plugins.Pembaruan.siapkan({ versi: '${version}', alamat: 'http://localhost:8099/${version}/' }).then((r) => r.siap ? 'siap' : r.alasan, (e) => 'gagal: ' + e.message)`);
+  const state = (app) => app.run(`Promise.all([import('/js/native.js'), import('/js/store.js')]).then(([n, db]) => [n.appVersion(), document.querySelector('meta[name=uji]')?.content ?? 'bawaan', db.state.items.length].join(' '))`);
+  const announce = async (app, version) => {
+    await app.run(`localStorage.setItem('harianku:versi', JSON.stringify({ at: Date.now(), latest: 'v${version}' })); setTimeout(() => location.reload(), 100); 1`);
+    await wait(3000);
+  };
+  const button = (app, name) => until(() => app.run(`!!document.querySelector('[data-fk="${name}"]')`), 15);
+
+  let app = await open();
+  const about = await app.run('Capacitor.Plugins.Pembaruan.info()');
+  check('sidik APK cocok dengan kodenya', about.mesin === engine(), about.mesin);
+  await save(app, 'Tetap ada', 600);
+  const first = await state(app);
+  check('awalnya memakai halaman bawaan', / bawaan 1$/.test(first), first);
+
+  // Yang harus ditolak.
+  mkdirSync('kunci-lain', { recursive: true });
+  execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-subj', '/CN=Lain', '-keyout', 'kunci-lain/k.pem', '-out', 'kunci-lain/c.pem'], { stdio: 'ignore' });
+  execFileSync('openssl', ['pkcs12', '-export', '-inkey', 'kunci-lain/k.pem', '-in', 'kunci-lain/c.pem', '-name', 'uji', '-out', 'kunci-lain/k.p12', '-passout', 'pass:android']);
+  make('9.0.1', { keystore: 'kunci-lain/k.p12' });
+  check('paket dari kunci orang lain ditolak', await prepare(app, '9.0.1') === 'tanda tangan salah');
+  make('9.0.2');
+  const bytes = readFileSync('paket/9.0.2/tampilan.zip');
+  bytes[bytes.length >> 1] ^= 1;
+  writeFileSync('paket/9.0.2/tampilan.zip', bytes);
+  check('paket yang diubah satu bit ditolak', await prepare(app, '9.0.2') === 'tanda tangan salah');
+  make('9.0.3', { about: { versi: '1.0.0' } });
+  check('paket lama yang menyamar ditolak', await prepare(app, '9.0.3') === 'versi tidak cocok');
+  make('9.0.4', { about: { mesin: 'm-lain' } });
+  check('paket untuk APK lain ditolak', await prepare(app, '9.0.4') === 'perlu APK baru');
+  await announce(app, '9.0.4');
+  check('yang perlu APK diarahkan ke unduhan', await button(app, 'unduh-versi') && !(await app.run(`!!document.querySelector('[data-fk="perbarui"]')`)));
+  const bypass = await app.run(`Capacitor.Plugins.Pembaruan.pasang({ versi: '9.0.1' }).then(() => 'terpasang', (e) => e.message)`);
+  check('paket yang ditolak tidak bisa dipasang', bypass === 'Pembaruan belum siap', bypass);
+
+  // Yang harus berhasil, lewat tombolnya.
+  make('9.1.0', { edit: mark('9.1.0') });
+  offline.add('9.1.0');
+  const failedOnce = await prepare(app, '9.1.0');
+  offline.clear();
+  const second = await prepare(app, '9.1.0');
+  check('gangguan jaringan dicoba lagi', failedOnce.startsWith('gagal') && second === 'siap', `${failedOnce} lalu ${second}`);
+  await announce(app, '9.1.0');
+  check('tombol Perbarui tampil', await button(app, 'perbarui'));
+  shot('pembaruan-1-siap');
+  const began = Date.now();
+  await app.run(`document.querySelector('[data-fk="perbarui"]').click()`);
+  app.close();
+  await wait(1500);
+  app = await attach();
+  const updated = await until(async () => { const s = await state(app); return s === '9.1.0 9.1.0 1' && s; }, 15) || await state(app);
+  check('halaman baru terpasang dan jadwalnya tetap ada', updated === '9.1.0 9.1.0 1', `${updated}, ${((Date.now() - began) / 1000).toFixed(1)} detik`);
+  const toast = await until(() => app.run(`document.querySelector('.toast')?.textContent`), 4, 300);
+  check('ada kabar sudah diperbarui', /9\.1\.0/.test(toast ?? ''), toast);
+  shot('pembaruan-2-selesai');
+  check('tidak ada error di halaman baru', app.errors.length === 0, app.errors.join(' | '));
+  await wait(22_000);
+  check('halaman baru tidak dikembalikan', await state(app) === '9.1.0 9.1.0 1');
+
+  // Pengingat dari halaman baru tetap berbunyi saat aplikasinya mati.
+  let when = await save(app, 'Sesudah diperbarui', 0.5);
+  check('aplikasi benar-benar dimatikan', await sleepPhone(app));
+  const hit = await delay('Sesudah diperbarui', when);
+  check('pengingat tetap muncul dan berbunyi', hit && await until(() => playing(), 8, 300), hit ? `terlambat ${hit.late.toFixed(1)} detik` : 'tidak muncul');
+  await wakePhone();
+  app = await open();
+  check('halaman baru tetap dipakai setelah dibuka ulang', await state(app) === '9.1.0 9.1.0 2', await state(app));
+
+  // Halaman rusak: dikembalikan sendiri selagi aplikasinya terbuka.
+  make('9.2.0', { edit: broken });
+  check('paket rusak lolos tanda tangan', await prepare(app, '9.2.0') === 'siap');
+  const start = Date.now();
+  await app.run(`Capacitor.Plugins.Pembaruan.pasang({ versi: '9.2.0' })`);
+  app.close();
+  await wait(5000);
+  shot('pembaruan-3-rusak');
+  await wait(12_000);
+  app = await attach();
+  check('halaman rusak kembali ke versi sebelumnya', await until(async () => await state(app) === '9.1.0 9.1.0 2', 25), `${await state(app)}, ${((Date.now() - start) / 1000).toFixed(0)} detik`);
+  check('versi rusak tidak ditawarkan lagi', await prepare(app, '9.2.0') === 'pernah ditolak');
+
+  // Halaman rusak, lalu pengguna menutup aplikasinya sebelum sempat dikembalikan.
+  make('9.3.0', { edit: broken });
+  check('paket rusak kedua siap', await prepare(app, '9.3.0') === 'siap');
+  await app.run(`Capacitor.Plugins.Pembaruan.pasang({ versi: '9.3.0' })`);
+  app.close();
+  await kill();
+  sh(`am start -W -n ${APP}/site.adityadarma.harianku.MainActivity`);
+  await kill();
+  app = await open();
+  check('halaman rusak dikembalikan saat dibuka ulang', await state(app) === '9.1.0 9.1.0 2', await state(app));
+
+  // APK yang lebih baru selalu menang atas halaman yang diunduh.
+  app.close();
+  adb('install', '-r', '-g', apk.replace('.apk', '-2.apk'));
+  app = await open();
+  check('APK baru memakai halaman bawaannya, jadwal tetap ada', await state(app) === '9.5.0-uji bawaan 2', await state(app));
+  check('tidak ada error setelah semuanya', app.errors.length === 0, app.errors.join(' | '));
+  app.close();
+  server.close();
+}
+
+/** Setelah rilis: APK lama + rilis sungguhan di GitHub. node tests/android.mjs <apk lama> lanjut <versi baru> <langsung|apk> */
+async function follow() {
+  const [, , , , version, how] = process.argv;
+  sh(`am start -W -n ${APP}/site.adityadarma.harianku.MainActivity`);
+  const label = how === 'langsung' ? 'Perbarui' : 'Unduh';
+  const dump = () => { sh('uiautomator dump /sdcard/ui.xml'); return sh('cat /sdcard/ui.xml'); };
+  const offered = await until(() => { const ui = dump(); return ui.includes(version) && ui.includes(`"${label}"`); }, 60, 3000);
+  shot('lanjut-1-ditawarkan');
+  check(`aplikasi lama menawarkan ${version} dengan tombol ${label}`, offered);
+  if (!offered || how !== 'langsung') return;
+  await tap('Perbarui');
+  await wait(4000);
+  shot('lanjut-2-diperbarui');
+  await tap('Pengaturan');
+  for (let i = 0; i < 6; i++) sh('input swipe 540 1700 540 500 200');
+  await wait(1000);
+  shot('lanjut-3-pengaturan');
+  check(`sudah memakai ${version}`, dump().includes(`Terpasang: ${version}`));
+}
+
 async function official() {
   sh(`am start -W -n ${APP}/site.adityadarma.harianku.MainActivity`);
   check('versi terpasang', /versionName=\d/.test(sh(`dumpsys package ${APP}`)), grep(`dumpsys package ${APP}`, /versionName|versionCode/, 2).replace(/\n/g, ' '));
@@ -456,7 +599,7 @@ async function main() {
 
 try {
   adb('install', '-r', '-g', apk);
-  await ({ ulang: repeated, tumpuk: stacked, terus: endless, resmi: official }[mode] ?? main)();
+  await ({ ulang: repeated, tumpuk: stacked, terus: endless, pembaruan: liveUpdate, resmi: official, lanjut: follow }[mode] ?? main)();
 } catch (err) {
   check('uji selesai dijalankan', false, err.stack);
   try { shot('gagal'); } catch { /* layar tidak bisa diambil */ }

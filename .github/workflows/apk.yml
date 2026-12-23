@@ -36,17 +36,20 @@ jobs:
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --console=plain 2>&1 | tee ../gradle.log || {
+          ./gradlew assembleDebug -Pmesin="$(node ../tools/buat-pembaruan.mjs mesin)" --console=plain 2>&1 | tee ../gradle.log || {
             sed -n '/What went wrong/,/Try:/p;/error:/p' ../gradle.log | head -60 | sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g;s/^/::error title=Gradle::/'
             exit 1
           }
           cp app/build/outputs/apk/debug/app-debug.apk ../Harianku-uji.apk
-          ls -l ../Harianku-uji.apk
+          # APK kedua dengan nomor lebih tinggi, untuk menguji pemasangan di atas versi lama.
+          ./gradlew assembleDebug -PversiKode=2 -PversiNama=9.5.0 -Pmesin="$(node ../tools/buat-pembaruan.mjs mesin)" --console=plain -q
+          cp app/build/outputs/apk/debug/app-debug.apk ../Harianku-uji-2.apk
+          ls -l ../*.apk
         shell: bash -eo pipefail {0}
       - uses: actions/upload-artifact@v7
         with:
           name: Harianku-uji
-          path: Harianku-uji.apk
+          path: Harianku-uji*.apk
 
   uji:
     name: Uji di Android 16 (${{ matrix.bagian }})
@@ -54,7 +57,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        bagian: [utama, ulang, tumpuk, terus]
+        bagian: [utama, ulang, tumpuk, terus, pembaruan]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
