@@ -1,0 +1,33 @@
+name: Uji lanjut
+
+# Mencoba tombol Perbarui dari rilis lama ke rilis terbaru, tanpa menerbitkan apa pun.
+on:
+  push:
+    branches: [uji-lanjut]
+
+permissions:
+  contents: read
+
+jobs:
+  lanjut:
+    name: Dari ${{ matrix.lama }} (${{ matrix.ke }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        lama: [v1.2.0, v1.3.1]
+        ke: [1, 2, 3]
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: |
+          gh release download "${{ matrix.lama }}" -p Harianku.apk -O lama.apk
+          echo "BARU=$(gh release view --json tagName --jq '.tagName | ltrimstr("v")')" >> "$GITHUB_ENV"
+      - uses: ./.github/actions/emulator
+      - run: node tests/android.mjs lama.apk lanjut "$BARU" langsung

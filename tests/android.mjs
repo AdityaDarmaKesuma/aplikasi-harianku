@@ -484,8 +484,24 @@ async function follow() {
   const [, , , , version, how] = process.argv;
   sh(`am start -W -n ${APP}/site.adityadarma.harianku.MainActivity`);
   const label = how === 'langsung' ? 'Perbarui' : 'Unduh';
-  const dump = () => { sh('uiautomator dump /sdcard/ui.xml'); return sh('cat /sdcard/ui.xml'); };
-  const offered = await until(() => { const ui = dump(); return ui.includes(version) && ui.includes(`"${label}"`); }, 60, 3000);
+  const dump = screen;
+  const look = () => until(() => { const ui = dump(); return ui.includes(version) && ui.includes(`"${label}"`); }, 60, 3000);
+  let offered = await look();
+  if (!offered) {
+    // Pemeriksaan pertama bisa gagal kalau jaringannya belum siap. Aplikasi mencobanya lagi saat dibuka kembali.
+    shot('lanjut-0-belum');
+    details.push(`Belum ditawarkan. Dump: ${sh('rm /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml 2>&1').trim()}`,
+      `Fokus: ${grep('dumpsys window', /mCurrentFocus/, 1)}`,
+      `Layar: ${[...sh('cat /sdcard/ui.xml').matchAll(/(?:text|content-desc)="([^"]+)"/g)].map((m) => m[1]).join(' | ').slice(0, 900)}`,
+      `Jaringan: ${sh('ping -c 1 -W 5 github.com 2>&1').split('\n').slice(0, 2).join(' ')}`,
+      `Log: ${grep('logcat -d', /Pembaruan|Capacitor.*(rror|ERR)|chromium.*(ERR|rror)/, 8)}`);
+    await clearSystemDialog();
+    sh('input keyevent KEYCODE_HOME');
+    await wait(2000);
+    sh(`am start -W -n ${APP}/site.adityadarma.harianku.MainActivity`);
+    offered = await look();
+    details.push(`Setelah dibuka kembali: ${offered ? 'ditawarkan' : 'tetap tidak ditawarkan'}`);
+  }
   shot('lanjut-1-ditawarkan');
   check(`aplikasi lama menawarkan ${version} dengan tombol ${label}`, offered);
   if (!offered || how !== 'langsung') return;
