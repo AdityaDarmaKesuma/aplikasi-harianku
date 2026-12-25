@@ -2,7 +2,7 @@
 
 Aplikasi web untuk menyusun jadwal harian, lengkap dengan pengingat dan nada. Tanpa akun, tanpa database: semua jadwal tersimpan di perangkatmu sendiri.
 
-**Coba langsung:** [harianku.adityadarma.site](https://harianku.adityadarma.site)
+**Coba langsung:** [harianku.adityadarma.site](https://harianku.adityadarma.site) · **[Unduh APK Android](https://harianku.adityadarma.site/download/)** · **[Panduan memakai](docs/panduan.md)**
 
 ![Tampilan Harianku di siang dan malam hari](docs/tampilan.jpg)
 
@@ -15,10 +15,13 @@ Aplikasi web untuk menyusun jadwal harian, lengkap dengan pengingat dan nada. Ta
 - Tampilan langit yang berubah mengikuti jam, tema terang dan gelap
 - Bisa dibuka tanpa internet setelah kunjungan pertama
 - Backup dan pemulihan jadwal lewat file
+- Versi Android bisa diperbarui dari dalam aplikasi, sebagian besar tanpa memasang APK lagi
 
 > **Penting:** di versi web, pengingat hanya berbunyi selama halamannya terbuka. Browser tidak mengizinkan halaman yang sudah ditutup membunyikan alarm sendiri.
 
-## Pasang di HP Android
+## Pasang versi web di HP Android
+
+Supaya pengingat tetap berbunyi saat aplikasinya ditutup, pakai [versi APK](#versi-android-apk).
 
 1. Buka alamat aplikasinya di Chrome.
 2. Tekan menu titik tiga di kanan atas, lalu pilih **Tambahkan ke layar utama** atau **Instal aplikasi**.
@@ -71,7 +74,7 @@ Setelah itu, setiap perubahan yang di-push ke branch `main` akan terpasang otoma
 
 Di versi APK, pengingat dititipkan ke alarm Android, jadi tetap berbunyi saat aplikasinya ditutup, layar terkunci, atau HP dinyalakan ulang. Tampilan dan kodenya sama dengan versi web.
 
-**[Unduh APK](https://harianku.adityadarma.site/download/)** · **[Tutorial pemasangan](docs/pasang-android.md)**, termasuk pengaturan khusus Xiaomi, Oppo, dan Vivo.
+**[Unduh APK](https://harianku.adityadarma.site/download/)** · **[Tutorial pemasangan](docs/pasang-android.md)**, termasuk pengaturan khusus Xiaomi, Oppo, dan Vivo · **[Cara memperbarui](docs/panduan.md#memperbarui-aplikasi)**
 
 Nada mengikuti volume notifikasi HP dan tidak berbunyi saat mode senyap.
 
@@ -79,8 +82,9 @@ APK dibuat dan diuji oleh GitHub Actions (`.github/workflows/apk.yml`). APK perc
 
 ### Menerbitkan versi resmi
 
-1. Sekali saja: jalankan `node tools/buat-kunci.mjs`, lalu isi secret `KUNCI_APK` dan `SANDI_KUNCI` di **Settings → Secrets and variables → Actions**. Simpan file kunci dan sandinya. Kalau hilang, pembaruan tidak bisa dipasang di HP pengguna.
-2. Setiap rilis: buat tag versi, misalnya `git tag v1.0.0` lalu `git push origin v1.0.0`. GitHub Actions (`.github/workflows/resmi.yml`) membuat, menguji, lalu menerbitkan APK dan paket halamannya.
+1. Sekali saja: jalankan `node tools/buat-kunci.mjs`, lalu isi secret `KUNCI_APK` dan `SANDI_KUNCI` di **Settings → Secrets and variables → Actions**. Simpan file kunci dan sandinya di lebih dari satu tempat, dan jangan pernah memasukkannya ke repo. Kalau hilang, pembaruan tidak bisa dipasang di HP pengguna.
+2. Sebelum rilis: push ke branch `versi-resmi` untuk gladi. Prosesnya sama, tetapi memakai kunci sekali pakai dan tidak diterbitkan.
+3. Setiap rilis: samakan nomor di `package.json`, lalu buat tag versi, misalnya `git tag v1.0.0` lalu `git push origin v1.0.0`. GitHub Actions (`.github/workflows/resmi.yml`) membuat, menguji, lalu menerbitkan APK dan paket halamannya.
 
 Aplikasi yang sudah terpasang memperbarui halamannya sendiri dari paket itu (`tampilan.zip`), selama bagian Android-nya tidak berubah. Kalau isi `android/`, `patches/`, `capacitor.config.json`, atau pustakanya berubah, pengguna diarahkan mengunduh APK. Ini ditentukan otomatis oleh `tools/buat-pembaruan.mjs`. Paketnya ditandatangani dengan kunci APK, dan halaman yang gagal dibuka dikembalikan ke versi sebelumnya.
 

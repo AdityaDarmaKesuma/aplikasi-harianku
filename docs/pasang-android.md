@@ -52,3 +52,7 @@ Kalau tombolnya **Unduh**, berarti APK-nya perlu dipasang:
 3. Buka Harianku sekali, supaya semua pengingat dipasang ulang dengan versi baru.
 
 Jangan hapus versi lama dulu, karena jadwalnya ikut terhapus.
+
+Mulai versi 1.3.2, kamu bisa memeriksa versi baru kapan saja lewat **Pengaturan → Versi aplikasi → Cek pembaruan**.
+
+Cara memakai kategori, nada, dan backup ada di [panduan memakai Harianku](https://github.com/AdityaDarmaKesuma/aplikasi-harianku/blob/main/docs/panduan.md).
