@@ -48,7 +48,19 @@ async function open() {
   sh(`am start -W -n ${APP}/site.adityadarma.harianku.MainActivity`);
   return attach();
 }
+/** Berapa kali Android memuat ulang layar aplikasi, misalnya karena tema sistem baru dipasang setelah menyala. */
+const relaunches = () => sh('logcat -b events -d').split('\n').filter((l) => /relaunch/.test(l) && l.includes(APP));
 async function attach() {
+  const before = relaunches().length;
+  try { return await connect(); } catch (err) {
+    // Hanya disambung ulang kalau Android sendiri mencatat pemuatan ulang itu. Selain itu tetap dianggap gagal.
+    const found = await until(() => relaunches().slice(before)[0], 5);
+    if (!found) throw err;
+    details.push(`Layar dimuat ulang oleh Android, disambung lagi: ${found.trim()}`);
+    return connect();
+  }
+}
+async function connect() {
   const page = await until(async () => {
     const pid = sh(`pidof ${APP}`).trim();
     if (!pid) return null;
@@ -607,18 +619,9 @@ async function looks() {
     check(`pukul ${hour}: jam dan ikon HP terbaca`, bar.best >= 3, `kontras ${bar.best.toFixed(1)} di atas ${bar.back}, tinggi ${bar.height}`);
   }
   await app.run('window.Date = window.RealDate; 1');
-  // Halaman yang diam tidak boleh terus menggambar ulang. Pembandingnya halaman yang sama dengan awan beranimasi.
-  const busy = async () => {
-    const read = () => sh('head -1 /proc/stat').trim().split(/\s+/).slice(1, 9).map(Number);
-    await wait(3000);
-    const a = read(); await wait(8000); const d = read().map((v, i) => v - a[i]);
-    return 100 * (1 - (d[3] + d[4]) / d.reduce((x, y) => x + y));
-  };
-  const still = await app.run('document.getAnimations().filter((a) => a.playState === "running").length');
-  const quiet = await busy();
-  await app.run(`(() => { for (const c of document.querySelectorAll('.cloud')) c.animate([{ transform: 'none' }, { transform: 'translateX(90px)' }], { duration: 90000, iterations: Infinity }); })()`);
-  const moving = await busy();
-  check('halaman yang diam tidak menggambar ulang terus', still === 0, `beban prosesor ${quiet.toFixed(0)}%, dengan awan beranimasi ${moving.toFixed(0)}%`);
+  // Animasi tanpa henti membuat layar digambar ulang terus dan boros baterai.
+  const moving = await app.run('document.getAnimations().filter((a) => a.playState === "running").length');
+  check('halaman yang diam tidak menggambar ulang terus', moving === 0, `${moving} animasi`);
   check('tombol tambah bisa diketuk di layar', await tap('Tambah jadwal') && await app.run(`!!document.querySelector('dialog[open] #form')`));
   shot('tampilan-formulir');
   // Formulir baru langsung membuka papan ketik. Seperti biasa di Android, Kembali yang pertama menutup papan ketiknya dulu.
@@ -756,7 +759,7 @@ try {
   await ({ tampilan: looks, ulang: repeated, tumpuk: stacked, terus: endless, pembaruan: liveUpdate, resmi: official, lanjut: follow }[mode] ?? main)();
 } catch (err) {
   check('uji selesai dijalankan', false, err.stack);
-  details.push('Proses yang berhenti:', grep('logcat -b events -d', /am_(crash|anr|kill|proc_died|low_memory|wtf).*(harianku|webview|chromium|systemui)|am_low_memory/i, 12),
+  details.push('Proses yang berhenti:', grep('logcat -b events -d', /(am_(crash|anr|kill|proc_died|wtf)|relaunch|destroy_activity|configuration_changed).*(harianku|webview|chromium|systemui)|configuration_changed|am_low_memory/i, 25),
     grep('logcat -b crash -d', /./, 25), grep('logcat -d', /chromium|WebViewFactory|Renderer|lowmemorykiller.*harianku|DEBUG  *:/i, 20));
   try { shot('gagal'); } catch { /* layar tidak bisa diambil */ }
 }
