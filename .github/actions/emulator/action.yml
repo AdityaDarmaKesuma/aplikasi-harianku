@@ -1,5 +1,9 @@
 name: Nyalakan emulator
 description: Menyiapkan emulator Android 16 dan menunggu sampai siap
+inputs:
+  android:
+    description: Versi image Android
+    default: android-36
 runs:
   using: composite
   steps:
@@ -14,7 +18,7 @@ runs:
         SDK="$ANDROID_HOME"
         echo "$SDK/platform-tools" >> "$GITHUB_PATH"
         PATH="$SDK/cmdline-tools/latest/bin:$SDK/platform-tools:$SDK/emulator:$PATH"
-        IMAGE='system-images;android-36;google_apis;x86_64'
+        IMAGE='system-images;${{ inputs.android }};google_apis;x86_64'
         yes | sdkmanager --licenses > /dev/null || true
         sdkmanager --install emulator platform-tools "$IMAGE" > /dev/null
         echo no | avdmanager create avd -n hp -k "$IMAGE" -d pixel_6

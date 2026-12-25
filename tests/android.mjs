@@ -12,7 +12,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { engine, pack } from '../tools/buat-pembaruan.mjs';
 
-const [apk, mode = 'utama'] = process.argv.slice(2);
+const [apk, part = 'utama'] = process.argv.slice(2);
+const mode = part.replace(/\d+$/, ''); // "ulang2" sama dengan "ulang", untuk menjalankannya di beberapa emulator
 const APP = `site.adityadarma.harianku${['resmi', 'lanjut'].includes(mode) ? '' : '.uji'}`;
 const shots = 'hasil-uji';
 mkdirSync(shots, { recursive: true });
@@ -68,7 +69,15 @@ async function attach() {
     waiting.get(m.id)?.(m);
     waiting.delete(m.id);
   };
-  const send = (method, params = {}) => new Promise((r) => { waiting.set(++n, r); ws.send(JSON.stringify({ id: n, method, params })); });
+  // Sambungan yang putus harus terlihat sebagai kegagalan, bukan membuat ujinya diam lalu berhenti.
+  let closed = false;
+  const lost = { result: { exceptionDetails: { exception: { description: 'Sambungan ke halaman aplikasi putus' } } } };
+  ws.onclose = () => { closed = true; for (const done of waiting.values()) done({ result: lost.result }); waiting.clear(); };
+  const send = (method, params = {}) => new Promise((r) => {
+    if (closed) { r({ result: lost.result }); return; }
+    waiting.set(++n, r);
+    ws.send(JSON.stringify({ id: n, method, params }));
+  });
   await send('Runtime.enable');
   const run = async (expression) => {
     const { result } = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
@@ -591,8 +600,16 @@ async function looks() {
   await app.run('window.Date = window.RealDate; 1');
   check('tombol tambah bisa diketuk di layar', await tap('Tambah jadwal') && await app.run(`!!document.querySelector('dialog[open] #form')`));
   shot('tampilan-formulir');
+  // Formulir baru langsung membuka papan ketik. Seperti biasa di Android, Kembali yang pertama menutup papan ketiknya dulu.
+  const typing = () => /mInputShown=true/.test(sh('dumpsys input_method'));
+  const formOpen = () => app.run(`!!document.querySelector('dialog[open]')`);
+  const keyboard = await until(typing, 5, 300);
+  if (keyboard) {
+    sh('input keyevent KEYCODE_BACK');
+    check('Kembali pertama hanya menutup papan ketik', await until(() => !typing(), 6, 300) && await formOpen());
+  }
   sh('input keyevent KEYCODE_BACK');
-  check('tombol Kembali menutup formulir', await until(() => app.run(`!document.querySelector('dialog[open]')`), 6, 300));
+  check('tombol Kembali menutup formulir', await until(async () => !(await formOpen()), 6, 300), keyboard ? 'papan ketik sudah tertutup' : 'tanpa papan ketik');
   check('tidak ada error di halaman', app.errors.length === 0, app.errors.join(' | '));
   app.close();
 }
@@ -718,6 +735,8 @@ try {
   await ({ tampilan: looks, ulang: repeated, tumpuk: stacked, terus: endless, pembaruan: liveUpdate, resmi: official, lanjut: follow }[mode] ?? main)();
 } catch (err) {
   check('uji selesai dijalankan', false, err.stack);
+  details.push('Proses yang berhenti:', grep('logcat -b events -d', /am_(crash|anr|kill|proc_died|low_memory|wtf).*(harianku|webview|chromium|systemui)|am_low_memory/i, 12),
+    grep('logcat -b crash -d', /./, 25), grep('logcat -d', /chromium|WebViewFactory|Renderer|lowmemorykiller.*harianku|DEBUG  *:/i, 20));
   try { shot('gagal'); } catch { /* layar tidak bisa diambil */ }
 }
 writeFileSync(`${shots}/logcat.txt`, sh('logcat -d -t 4000'));
