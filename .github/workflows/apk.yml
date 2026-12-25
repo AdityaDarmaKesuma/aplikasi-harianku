@@ -57,7 +57,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        bagian: [utama, ulang, tumpuk, terus, pembaruan]
+        bagian: [utama, tampilan, ulang, tumpuk, terus, pembaruan]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

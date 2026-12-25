@@ -150,9 +150,9 @@ export async function shareFile(name, text) {
 
 /** WebView sebelum versi 140 tidak menggambar di belakang bilah HP, jadi warnanya selalu gelap. */
 const behindBars = Number(navigator.userAgent.match(/Chrome\/(\d+)/)?.[1]) >= 140;
-export function paintBars(theme) {
+export function paintBars(theme, brightSky) {
   if (!isNative) return;
-  SystemBars.setStyle({ bar: 'StatusBar', style: 'DARK' });
+  SystemBars.setStyle({ bar: 'StatusBar', style: brightSky && behindBars ? 'LIGHT' : 'DARK' }); // ikon gelap di langit terang
   SystemBars.setStyle({ bar: 'NavigationBar', style: theme === 'dark' || !behindBars ? 'DARK' : 'LIGHT' });
 }
 

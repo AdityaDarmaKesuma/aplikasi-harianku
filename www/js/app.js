@@ -32,31 +32,40 @@ let justDone = null; // supaya hanya centang yang baru ditekan yang beranimasi
 
 const hourOf = (time) => Number(time.slice(0, 2)) + Number(time.slice(3)) / 60;
 
-/** Gelombang 24 jam: di atas garis siang, di bawah garis malam. */
-function wave(items, key, now) {
-  const { width, height, horizon } = sky.WAVE;
-  const nowHour = hourOf(S.timeOf(now));
-  const day = nowHour >= 6 && nowHour < 18;
-  const x = sky.waveX(nowHour);
-  const y = sky.waveY(nowHour);
-  const stars = [[22, 20], [58, 48], [96, 14], [128, 38], [171, 10], [205, 50], [238, 22], [274, 44], [302, 12], [338, 34]];
-  return h('div', { class: 'wave', 'aria-hidden': 'true' },
-    svg('svg', { viewBox: `0 0 ${width} ${height}` },
-      svg('g', { fill: '#fff', opacity: sky.starlight(nowHour) }, stars.map(([cx, cy], i) => svg('circle', { cx, cy, r: i % 3 ? 0.9 : 1.5 }))),
-      svg('rect', { class: 'water', x: 0, y: horizon, width, height: height - horizon }),
-      svg('path', { class: 'wave-line', d: sky.wavePath() }),
-      key === S.keyOf(now) && svg('g', { transform: `translate(${x} ${y})` }, day
-        ? [svg('circle', { r: 21, fill: '#ffd23f', opacity: 0.22 }), svg('circle', { r: 11, fill: '#ffd23f' })]
-        : [svg('circle', { r: 18, fill: '#fff', opacity: 0.14 }), svg('path', { fill: '#f6f1d8', d: 'M3.5 -10.500A11 11 0 1 0 10.500 4.500A9 9 0 0 1 3.500 -10.500z' })]),
-      items.map((i) => svg('circle', {
-        class: db.isDone(i.id, key) ? 'dot done' : 'dot', r: 4.2, cx: sky.waveX(hourOf(i.time)), cy: sky.waveY(hourOf(i.time)),
-      }))),
-    h('div', { class: 'hours' }, [0, 6, 12, 18, 24].map((t) => h('span', { style: `left:${(sky.waveX(t) / width) * 100}%` }, String(t).padStart(2, '0')))));
+/** Dua gunung, sawah, dan rumah kecil. Matahari dan bulannya mengikuti jam. */
+function scene(now) {
+  const hour = hourOf(S.timeOf(now));
+  const light = sky.lightAt(hour);
+  const seconds = now.getTime() / 1000; // awan melanjutkan geraknya, walaupun halamannya digambar ulang
+  const stars = [[7, 40], [19, 36], [33, 43], [46, 36], [55, 45], [66, 34], [69, 8], [76, 46], [85, 6], [91, 31], [96, 17]];
+  const cloud = (name, period) => svg('svg', { class: `cloud ${name}`, viewBox: '0 0 72 30', style: `animation-duration:${period}s;animation-delay:-${(seconds % (period * 2)).toFixed(1)}s` },
+    svg('path', { d: 'M12 30a10 10 0 0 1-1-20 15 15 0 0 1 28-4 12 12 0 0 1 19 8 8 8 0 0 1 2 16z' }));
+  return h('div', { class: 'scene', 'aria-hidden': 'true' },
+    svg('svg', { class: 'stars', style: `opacity:${sky.starlight(hour)}` }, stars.map(([x, y], i) => svg('circle', { cx: `${x}%`, cy: `${y}%`, r: i % 3 ? 1.1 : 1.8 }))),
+    svg('svg', { class: light.day ? 'light' : 'light moon', viewBox: '-30 -30 60 60', style: `--x:${light.x.toFixed(3)};--y:${light.y.toFixed(3)}` }, light.day
+      ? [svg('circle', { r: 28, fill: '#ffe07a', opacity: 0.45 }), svg('circle', { r: 19, fill: '#ffd23f' })]
+      : [svg('circle', { r: 26, fill: '#fff', opacity: 0.1 }), svg('path', { fill: '#f6f1d8', d: 'M5 -15.500A16 16 0 1 0 15.500 6A13.500 13.500 0 0 1 5 -15.500z' })]),
+    cloud('one', 90), cloud('two', 130),
+    svg('svg', { class: 'land', viewBox: '0 0 390 150', preserveAspectRatio: 'none' },
+      svg('path', { class: 'mountain', d: 'M-20 92L92 18Q104 10 116 18L212 84L300 9Q312 0 324 9L420 88V150H-20z' }),
+      svg('path', { class: 'snow', d: 'M74 30L92 18Q104 10 116 18L134 30.500L122 28L113 36L103 28L93 35L86 28zM281 25L300 9Q312 0 324 9L343 25L330 22L321 31L311 22L301 31L293 22z' }),
+      svg('path', { class: 'hill', d: 'M0 76Q58 56 128 72T262 68T390 60V150H0z' }),
+      svg('path', { class: 'field', d: 'M0 90Q92 78 196 84T390 80V150H0z' }),
+      svg('path', { class: 'rows', d: 'M196 84L-90 124M196 84L10 124M196 84L88 124M196 84L148 124M196 84L196 124M196 84L244 124M196 84L304 124M196 84L382 124M196 84L482 124M0 101Q110 92 196 95T390 91M0 116Q110 109 196 111T390 107' })),
+    svg('svg', { class: 'house', viewBox: '0 0 46 40' },
+      svg('path', { class: 'wall', d: 'M8 18H38V40H8z' }), svg('path', { class: 'roof', d: 'M2 20L12 5H34L44 20z' }),
+      svg('path', { class: 'door', d: 'M27 26H34V40H27z' }), svg('path', { class: 'window', d: 'M13 25H22V33H13z' })),
+    svg('svg', { class: 'palm', viewBox: '0 0 60 84' },
+      svg('path', { class: 'trunk', d: 'M27 84Q34 56 29 26' }),
+      svg('path', { class: 'leaves', d: 'M29 27Q14 12 2 24Q16 18 29 27zM29 27Q10 24 6 42Q14 28 29 27zM29 27Q30 8 46 6Q34 14 29 27zM29 27Q46 14 58 28Q44 20 29 27zM29 27Q48 26 51 45Q42 30 29 27zM29 27Q20 8 12 6Q26 10 29 27z' })));
 }
 
 function skyStyle(now) {
-  const { top, low } = sky.skyAt(hourOf(S.timeOf(now)));
-  return `--top:${top};--low:${low}`;
+  const hour = hourOf(S.timeOf(now));
+  const { top, low, mountain, hill, field, ink } = sky.skyAt(hour);
+  const bright = sky.isBright(hour);
+  const lamp = bright ? '#bfe3f5' : '#ffd766'; // lampu rumah menyala saat gelap
+  return `--top:${top};--low:${low};--mountain:${mountain};--hill:${hill};--field:${field};--on-sky:${ink};--lamp:${lamp};--haze:${bright ? 0.6 : 0.2}`;
 }
 
 function greeting(now) {
@@ -64,35 +73,38 @@ function greeting(now) {
   return `Selamat ${part === 'dini' ? 'malam' : part}`;
 }
 
-function heroText(now, items, isToday) {
+/** Kartu di kaki gunung: kegiatan berikutnya, atau pesan singkat kalau tidak ada. */
+function nextCard(now, items, isToday) {
+  const plain = (name, title, text, action) => h('section', { class: 'next' },
+    h('span', { class: 'node' }, icon(name)), h('div', { class: 'next-text' }, h('strong', {}, title), text && h('span', {}, text)), action);
   if (!isToday) {
-    return [h('p', { class: 'hero-title' }, items.length ? `${items.length} kegiatan` : 'Belum ada kegiatan'),
-      h('button', { type: 'button', class: 'glass', 'data-fk': 'today', onclick: () => { selected = S.keyOf(now); render(); } }, 'Ke hari ini')];
+    return plain('event', items.length ? `${items.length} kegiatan` : 'Belum ada kegiatan', null,
+      h('button', { type: 'button', class: 'btn', 'data-fk': 'today', onclick: () => { selected = S.keyOf(now); render(); } }, 'Ke hari ini'));
   }
   const next = S.nextUp(db.state.items, now, db.isDone);
   if (!next) {
     return db.state.items.length
-      ? [h('p', { class: 'hero-title' }, 'Tidak ada kegiatan lagi'), h('p', {}, 'Waktunya bersantai.')]
-      : [h('p', { class: 'hero-title' }, 'Mau mulai dari mana?'), h('p', {}, 'Susun harimu, nanti Harianku yang mengingatkan.')];
+      ? plain('check', 'Tidak ada kegiatan lagi', 'Waktunya bersantai.')
+      : plain('bell', 'Mau mulai dari mana?', 'Susun harimu, nanti Harianku yang mengingatkan.');
   }
-  const when = next.key === S.keyOf(now) ? `pukul ${S.showTime(next.item.time)}`
-    : `${S.DAY_NAMES[next.when.getDay()]} pukul ${S.showTime(next.item.time)}`;
-  return [h('p', {}, 'Berikutnya'), h('p', { class: 'hero-title' }, next.item.title),
-    h('p', { class: 'hero-when' }, h('strong', {}, S.untilText(next.when, now)), ` ${when}`)];
+  const { item } = next;
+  const when = next.key === S.keyOf(now) ? S.showTime(item.time) : `${S.DAY_NAMES[next.when.getDay()]} ${S.showTime(item.time)}`;
+  return h('button', { type: 'button', class: 'next', style: itemColor(item), 'data-fk': 'next', onclick: () => openSheet(item) },
+    h('span', { class: 'node' }, icon(iconFor(item.title))),
+    h('span', { class: 'next-text' }, h('span', {}, 'Berikutnya'), h('strong', {}, item.title),
+      h('span', {}, h('time', { datetime: item.time }, when), ` (${S.untilText(next.when, now)})`)));
 }
 
-function hero(now, items, isToday) {
+function hero(now, isToday) {
   const d = S.fromKey(selected);
   const date = S.showDate(selected, true);
-  return h('header', { class: 'sky', style: skyStyle(now) },
+  return h('header', { class: 'sky hero', style: skyStyle(now) }, scene(now),
     h('div', { class: 'sky-text' },
-      h('h1', {}, isToday ? greeting(now) : S.DAY_NAMES[d.getDay()]),
       h('p', { class: 'sky-date' }, isToday ? `${S.DAY_NAMES[d.getDay()]}, ${date}` : date),
-      h('div', { class: 'hero' }, heroText(now, items, isToday))),
-    wave(items, selected, now));
+      h('h1', {}, isToday ? greeting(now) : S.DAY_NAMES[d.getDay()])));
 }
 
-const band = (now, title, text) => h('header', { class: 'sky band', style: skyStyle(now) },
+const band = (now, title, text) => h('header', { class: 'sky band', style: skyStyle(now) }, scene(now),
   h('div', { class: 'sky-text' }, h('h1', {}, title), h('p', { class: 'sky-date' }, text)));
 
 function weekStrip(today) {
@@ -126,6 +138,8 @@ function row(item, { onday = null, today, fk = `edit-${item.id}`, meta } = {}) {
   const done = onday !== null && db.isDone(item.id, onday);
   const pop = justDone === `${item.id}|${onday}`;
   const category = db.categoryOf(item);
+  // Tepat waktu adalah yang biasa, jadi hanya pengingat yang berbeda yang ditulis.
+  const note = item.remind === null ? 'Tanpa pengingat' : item.remind > 0 && `${item.remind} menit sebelumnya`;
   return h('li', { class: done ? 'row done' : 'row', style: itemColor(item) },
     h('span', { class: 'node' }, icon(iconFor(item.title))),
     h('div', { class: 'row-card' },
@@ -133,10 +147,11 @@ function row(item, { onday = null, today, fk = `edit-${item.id}`, meta } = {}) {
         type: 'button', class: 'row-main', 'data-fk': fk,
         'aria-label': `Ubah ${item.title}, pukul ${S.showTime(item.time)}${category ? `, kategori ${category.name}` : ''}`, onclick: () => openSheet(item),
       },
-      h('span', { class: 'row-top' }, h('time', { datetime: item.time }, S.showTime(item.time)), category && h('span', { class: 'tag' }, category.name)),
-      h('span', { class: 'row-title' }, item.title),
-      item.note && onday && h('span', { class: 'row-note' }, item.note),
-      h('span', { class: 'row-meta' }, [meta, S.remindText(item.remind)].filter(Boolean).join(' · '))),
+      h('span', { class: 'row-text' }, h('span', { class: 'row-title' }, item.title),
+        item.note && onday && h('span', { class: 'row-note' }, item.note),
+        (category || meta || note) && h('span', { class: 'row-meta' }, category && h('span', { class: 'tag' }, category.name), meta && h('span', {}, meta),
+          note && h('span', { class: 'ring' }, item.remind !== null && icon('bell'), note))),
+      h('time', { datetime: item.time }, S.showTime(item.time))),
       onday !== null && onday <= today && h('button', {
         type: 'button', class: pop ? 'check pop' : 'check', role: 'checkbox', 'aria-checked': String(done), 'data-fk': `done-${item.id}`,
         'aria-label': `${item.title} selesai`,
@@ -235,8 +250,9 @@ function todayView(now) {
 
   const allDone = doneCount === items.length;
   return [
-    hero(now, items, isToday),
+    hero(now, isToday),
     h('div', { class: 'body' },
+      nextCard(now, items, isToday),
       weekStrip(today),
       notifCard(),
       updateCard(),
@@ -255,7 +271,7 @@ function emptyDay(isToday) {
   const first = !db.state.items.length;
   return h('section', { class: 'empty' },
     h('h2', {}, first ? 'Belum ada jadwal' : `Tidak ada kegiatan ${isToday ? 'hari ini' : 'pada tanggal ini'}`),
-    h('p', {}, 'Pilih salah satu contoh, atau tekan Tambah jadwal untuk membuat sendiri.'),
+    h('p', {}, 'Pilih salah satu contoh, atau tekan tombol tambah untuk membuat sendiri.'),
     h('div', { class: 'ideas' }, IDEAS.map(([title, time]) => h('button', {
       type: 'button', 'data-fk': `idea-${time}`, style: `--c:var(--${S.partOf(time).id});--ci:var(--${S.partOf(time).id}-ink)`,
       onclick: () => openSheet(null, { title, time, repeat: 'daily' }),
@@ -670,7 +686,7 @@ const VIEWS = { '#hari-ini': todayView, '#semua': allView, '#pengaturan': settin
 const route = () => (VIEWS[location.hash] ? location.hash : '#hari-ini');
 
 const darkQuery = matchMedia('(prefers-color-scheme: dark)');
-let paintedTheme = null;
+let painted = null;
 function applyTheme() {
   const { theme } = db.state.settings;
   const t = theme === 'auto' ? (darkQuery.matches ? 'dark' : 'light') : theme;
@@ -678,7 +694,8 @@ function applyTheme() {
   const { top } = sky.skyAt(hourOf(S.timeOf(new Date())));
   document.querySelector('meta[name=theme-color]').content = top;
   document.documentElement.style.setProperty('--bar', top);
-  if (t !== paintedTheme) { paintedTheme = t; native.paintBars(t); }
+  const bright = sky.isBright(hourOf(S.timeOf(new Date())));
+  if (`${t} ${bright}` !== painted) { painted = `${t} ${bright}`; native.paintBars(t, bright); }
 }
 darkQuery.addEventListener('change', applyTheme);
 
@@ -692,7 +709,6 @@ function render() {
   view.replaceChildren(...VIEWS[route()](now));
   if (focus) [...view.querySelectorAll('[data-fk]')].find((el) => el.dataset.fk === focus)?.focus({ preventScroll: true });
   document.querySelectorAll('.nav a').forEach((a) => (a.getAttribute('href') === route() ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')));
-  $('add').hidden = route() === '#pengaturan';
 }
 
 function tick() {

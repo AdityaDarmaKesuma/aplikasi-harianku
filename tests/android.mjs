@@ -1,4 +1,5 @@
-// Uji pengingat di Android sungguhan atau emulator: node tests/android.mjs <file.apk> [ulang|tumpuk|terus|pembaruan|resmi|lanjut]
+// Uji pengingat di Android sungguhan atau emulator: node tests/android.mjs <file.apk> [tampilan|ulang|tumpuk|terus|pembaruan|resmi|lanjut]
+// "tampilan" memeriksa pemandangan, bilah status, dan tombol tambah di beberapa jam.
 // "ulang" membunyikan pengingat dan menekan tombol Kembali berkali-kali, untuk mencari masalah yang kadang muncul.
 // "tumpuk" membiarkan beberapa pengingat menumpuk, semuanya harus tetap berbunyi.
 // "terus" menguji pilihan nada "Sampai dimatikan".
@@ -540,6 +541,62 @@ async function official() {
   check('aplikasi tidak berhenti mendadak', !crash && sh(`pidof ${APP}`).trim(), crash);
 }
 
+/** Kontras jam di bilah status terhadap warna di belakangnya, diukur dari gambar layar. */
+function barContrast() {
+  const raw = execFileSync('adb', ['exec-out', 'screencap'], { maxBuffer: 64e6 });
+  const width = raw.readUInt32LE(0);
+  const height = Number(sh('dumpsys window').match(/type=statusBars[^\n]*?frame=\[0,0\]\[\d+,(\d+)\]/)?.[1] ?? 63);
+  const light = (i) => [0, 1, 2].reduce((sum, c) => { const v = raw[i + c] / 255; return sum + [0.2126, 0.7152, 0.0722][c] * (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); }, 0);
+  const colors = new Map();
+  for (let y = 0; y < height; y++) for (let x = 0; x < width * 0.3; x++) {
+    const i = 16 + (y * width + x) * 4;
+    const key = raw.readUIntBE(i, 3);
+    if (colors.has(key)) colors.get(key).n += 1; else colors.set(key, { n: 1, light: light(i) });
+  }
+  const [[key, back]] = [...colors].sort((a, b) => b[1].n - a[1].n);
+  const best = Math.max(...[...colors.values()].filter((c) => c.n > 5).map((c) => (Math.max(c.light, back.light) + 0.05) / (Math.min(c.light, back.light) + 0.05)));
+  return { best, back: `#${key.toString(16).padStart(6, '0')}`, height };
+}
+
+async function looks() {
+  const app = await open();
+  await save(app, 'Rapat tim', 90, `{ category: 'kerja', remind: 10 }`);
+  details.push(await app.run(`navigator.userAgent.match(/Chrome\\/\\d+/)[0] + ', layar ' + innerWidth + 'x' + innerHeight + ', atas ' + getComputedStyle(document.body, '::before').height`));
+  for (const [hour, theme] of [['05:40', 'light'], ['10:05', 'light'], ['12:30', 'dark'], ['17:35', 'light'], ['21:30', 'dark']]) {
+    // Jam halaman digeser, jam HP tidak diubah.
+    const page = JSON.parse(await app.run(`(async () => {
+      const db = await import('/js/store.js');
+      const Real = window.RealDate ??= Date;
+      window.Date = Real;
+      db.update((s) => { s.settings.theme = '${theme}'; });
+      const target = new Real(); target.setHours(${hour.split(':').map(Number).join(', ')}, 0, 0);
+      const shift = target - Real.now();
+      window.Date = class extends Real { constructor(...a) { if (a.length) super(...a); else super(Real.now() + shift); } static now() { return Real.now() + shift; } };
+      const wide = [];
+      for (const hash of ['#semua', '#pengaturan', '#hari-ini']) {
+        location.hash = hash; await new Promise((r) => setTimeout(r, 500));
+        if (document.documentElement.scrollWidth > innerWidth) wide.push(hash);
+      }
+      const add = document.getElementById('add'), r = add.getBoundingClientRect(), n = document.querySelector('.next').getBoundingClientRect(), land = document.querySelector('.hero .land').getBoundingClientRect();
+      return JSON.stringify({ wide, h1: document.querySelector('h1').textContent, theme: document.documentElement.dataset.theme,
+        add: r.top >= 0 && r.bottom <= innerHeight && add.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)),
+        next: n.bottom < document.querySelector('.nav').getBoundingClientRect().top, land: land.width >= innerWidth - 1 && land.height > 100 });
+    })()`));
+    await wait(1500);
+    const bar = barContrast();
+    shot(`tampilan-${hour.replace(':', '')}`);
+    check(`pukul ${hour}: pemandangan, kartu berikutnya, dan tombol tambah tampil`, page.add && page.next && page.land && page.theme === theme && !page.wide.length, JSON.stringify(page));
+    check(`pukul ${hour}: jam dan ikon HP terbaca`, bar.best >= 3, `kontras ${bar.best.toFixed(1)} di atas ${bar.back}, tinggi ${bar.height}`);
+  }
+  await app.run('window.Date = window.RealDate; 1');
+  check('tombol tambah bisa diketuk di layar', await tap('Tambah jadwal') && await app.run(`!!document.querySelector('dialog[open] #form')`));
+  shot('tampilan-formulir');
+  sh('input keyevent KEYCODE_BACK');
+  check('tombol Kembali menutup formulir', await until(() => app.run(`!document.querySelector('dialog[open]')`), 6, 300));
+  check('tidak ada error di halaman', app.errors.length === 0, app.errors.join(' | '));
+  app.close();
+}
+
 async function main() {
   let app = await open();
   const web = JSON.parse(await app.run(`Capacitor.Plugins.SystemBars && import('/js/native.js').then(async (m) => JSON.stringify({
@@ -658,7 +715,7 @@ async function main() {
 
 try {
   adb('install', '-r', '-g', apk);
-  await ({ ulang: repeated, tumpuk: stacked, terus: endless, pembaruan: liveUpdate, resmi: official, lanjut: follow }[mode] ?? main)();
+  await ({ tampilan: looks, ulang: repeated, tumpuk: stacked, terus: endless, pembaruan: liveUpdate, resmi: official, lanjut: follow }[mode] ?? main)();
 } catch (err) {
   check('uji selesai dijalankan', false, err.stack);
   try { shot('gagal'); } catch { /* layar tidak bisa diambil */ }

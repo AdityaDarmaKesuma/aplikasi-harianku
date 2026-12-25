@@ -11,7 +11,7 @@ Belum memasang aplikasinya? Mulai dari [tutorial pemasangan](pasang-android.md).
 
 ## Membuat jadwal
 
-1. Tekan **Tambah jadwal**.
+1. Tekan tombol **+** di bagian bawah.
 2. Isi nama kegiatan dan jamnya.
 3. Pilih **Sekali**, **Setiap hari**, atau **Pilih hari**.
 4. Pilih kapan mau diingatkan, dari tepat waktu sampai 30 menit sebelumnya.
