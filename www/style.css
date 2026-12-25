@@ -88,10 +88,9 @@ small { display: block; font-size: .875rem; font-weight: 400; color: var(--muted
 .scene .rows { fill: none; stroke: #fff; stroke-width: 1.5; opacity: .16; vector-effect: non-scaling-stroke; }
 .scene .light { width: 64px; height: 64px; left: calc(56% + 36% * var(--x)); bottom: calc(var(--ground) * .42 + var(--ground) * .6 * var(--y)); transform: translateX(-50%); }
 .scene .moon { left: calc(74% + 18% * var(--x)); }
-.scene .cloud { width: 72px; height: 30px; color: #fff; opacity: var(--haze); animation: drift linear infinite alternate; }
+.scene .cloud { width: 72px; height: 30px; color: #fff; opacity: var(--haze); }
 .scene .one { left: 4%; bottom: calc(var(--ground) * .84); }
 .scene .two { left: 66%; bottom: calc(var(--ground) * 1.12); width: 52px; height: 22px; }
-@keyframes drift { to { transform: translateX(90px); } }
 .scene .house { width: 40px; height: 35px; left: 58%; bottom: calc(var(--ground) * .43); }
 .scene .wall { fill: #f3e3cd; fill: color-mix(in srgb, #f7e7cf 62%, var(--hill)); }
 .scene .roof { fill: #a3452f; fill: color-mix(in srgb, #b9492e 66%, var(--hill)); }

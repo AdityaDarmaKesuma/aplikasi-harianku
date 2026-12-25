@@ -65,7 +65,9 @@ async function attach() {
   ws.onmessage = (e) => {
     const m = JSON.parse(e.data);
     if (m.method === 'Runtime.exceptionThrown') errors.push(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text);
-    if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') errors.push(m.params.args.map((a) => a.description ?? a.value).join(' '));
+    if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') {
+      errors.push(m.params.args.map((a) => (a.preview ? JSON.stringify(Object.fromEntries(a.preview.properties.map((p) => [p.name, p.value]))) : a.description ?? a.value)).join(' '));
+    }
     waiting.get(m.id)?.(m);
     waiting.delete(m.id);
   };
@@ -539,11 +541,13 @@ async function official() {
   const tapped = await tap('Simpan jadwal');
   const ui = screen();
   check('jadwal bisa disimpan', tapped && ui.includes('Sarapan') && !ui.includes('Simpan jadwal'), tapped ? '' : 'tombolnya tidak terlihat di layar');
-  await wait(4000);
   shot('2-tersimpan');
-  const count = sh('dumpsys alarm').split('\n').filter((l) => /RTC_WAKEUP|ELAPSED/.test(l) && l.includes(`${APP}}`)).length
+  const began = Date.now();
+  const alarmCount = () => sh('dumpsys alarm').split('\n').filter((l) => /RTC_WAKEUP|ELAPSED/.test(l) && l.includes(`${APP}}`)).length
     || sh('dumpsys alarm').split(`${APP}/com.capacitorjs`).length - 1;
-  check('alarm terpasang di Android', count > 50, `${count} alarm`);
+  await until(() => alarmCount() > 50, 30);
+  const count = alarmCount();
+  check('alarm terpasang di Android', count > 50, `${count} alarm, ${((Date.now() - began) / 1000).toFixed(1)} detik setelah disimpan`);
   const channel = grep('dumpsys notification --noredact', /mId='nada-/, 1);
   check('nada resmi terpasang', channel.includes(`android.resource://${APP}/raw/lonceng_5`));
   const crash = grep('logcat -d', /FATAL EXCEPTION/, 3);
@@ -603,6 +607,18 @@ async function looks() {
     check(`pukul ${hour}: jam dan ikon HP terbaca`, bar.best >= 3, `kontras ${bar.best.toFixed(1)} di atas ${bar.back}, tinggi ${bar.height}`);
   }
   await app.run('window.Date = window.RealDate; 1');
+  // Halaman yang diam tidak boleh terus menggambar ulang. Pembandingnya halaman yang sama dengan awan beranimasi.
+  const busy = async () => {
+    const read = () => sh('head -1 /proc/stat').trim().split(/\s+/).slice(1, 9).map(Number);
+    await wait(3000);
+    const a = read(); await wait(8000); const d = read().map((v, i) => v - a[i]);
+    return 100 * (1 - (d[3] + d[4]) / d.reduce((x, y) => x + y));
+  };
+  const still = await app.run('document.getAnimations().filter((a) => a.playState === "running").length');
+  const quiet = await busy();
+  await app.run(`(() => { for (const c of document.querySelectorAll('.cloud')) c.animate([{ transform: 'none' }, { transform: 'translateX(90px)' }], { duration: 90000, iterations: Infinity }); })()`);
+  const moving = await busy();
+  check('halaman yang diam tidak menggambar ulang terus', still === 0, `beban prosesor ${quiet.toFixed(0)}%, dengan awan beranimasi ${moving.toFixed(0)}%`);
   check('tombol tambah bisa diketuk di layar', await tap('Tambah jadwal') && await app.run(`!!document.querySelector('dialog[open] #form')`));
   shot('tampilan-formulir');
   // Formulir baru langsung membuka papan ketik. Seperti biasa di Android, Kembali yang pertama menutup papan ketiknya dulu.

@@ -36,16 +36,17 @@ const hourOf = (time) => Number(time.slice(0, 2)) + Number(time.slice(3)) / 60;
 function scene(now) {
   const hour = hourOf(S.timeOf(now));
   const light = sky.lightAt(hour);
-  const seconds = now.getTime() / 1000; // awan melanjutkan geraknya, walaupun halamannya digambar ulang
+  // Awan bergeser sedikit tiap menit. Animasi terus-menerus membuat layar digambar ulang tanpa henti dan boros baterai.
+  const drift = 80 * (1 - Math.abs(1 - (hour % 2)));
   const stars = [[7, 40], [19, 36], [33, 43], [46, 36], [55, 45], [66, 34], [69, 8], [76, 46], [85, 6], [91, 31], [96, 17]];
-  const cloud = (name, period) => svg('svg', { class: `cloud ${name}`, viewBox: '0 0 72 30', style: `animation-duration:${period}s;animation-delay:-${(seconds % (period * 2)).toFixed(1)}s` },
+  const cloud = (name) => svg('svg', { class: `cloud ${name}`, viewBox: '0 0 72 30', style: `transform:translateX(${drift.toFixed(1)}px)` },
     svg('path', { d: 'M12 30a10 10 0 0 1-1-20 15 15 0 0 1 28-4 12 12 0 0 1 19 8 8 8 0 0 1 2 16z' }));
   return h('div', { class: 'scene', 'aria-hidden': 'true' },
     svg('svg', { class: 'stars', style: `opacity:${sky.starlight(hour)}` }, stars.map(([x, y], i) => svg('circle', { cx: `${x}%`, cy: `${y}%`, r: i % 3 ? 1.1 : 1.8 }))),
     svg('svg', { class: light.day ? 'light' : 'light moon', viewBox: '-30 -30 60 60', style: `--x:${light.x.toFixed(3)};--y:${light.y.toFixed(3)}` }, light.day
       ? [svg('circle', { r: 28, fill: '#ffe07a', opacity: 0.45 }), svg('circle', { r: 19, fill: '#ffd23f' })]
       : [svg('circle', { r: 26, fill: '#fff', opacity: 0.1 }), svg('path', { fill: '#f6f1d8', d: 'M5 -15.500A16 16 0 1 0 15.500 6A13.500 13.500 0 0 1 5 -15.500z' })]),
-    cloud('one', 90), cloud('two', 130),
+    cloud('one'), cloud('two'),
     svg('svg', { class: 'land', viewBox: '0 0 390 150', preserveAspectRatio: 'none' },
       svg('path', { class: 'mountain', d: 'M-20 92L92 18Q104 10 116 18L212 84L300 9Q312 0 324 9L420 88V150H-20z' }),
       svg('path', { class: 'snow', d: 'M74 30L92 18Q104 10 116 18L134 30.500L122 28L113 36L103 28L93 35L86 28zM281 25L300 9Q312 0 324 9L343 25L330 22L321 31L311 22L301 31L293 22z' }),
