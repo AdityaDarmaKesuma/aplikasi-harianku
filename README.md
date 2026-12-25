@@ -4,7 +4,7 @@ Aplikasi web untuk menyusun jadwal harian, lengkap dengan pengingat dan nada. Ta
 
 **Coba langsung:** [harianku.adityadarma.site](https://harianku.adityadarma.site) · **[Unduh APK Android](https://harianku.adityadarma.site/download/)** · **[Panduan memakai](docs/panduan.md)**
 
-![Tampilan Harianku di siang dan malam hari](docs/tampilan.jpg)
+![Tampilan Harianku saat subuh, pagi, senja, dan malam](docs/tampilan.jpg)
 
 ## Fitur
 
@@ -12,7 +12,7 @@ Aplikasi web untuk menyusun jadwal harian, lengkap dengan pengingat dan nada. Ta
 - Pengingat tepat waktu sampai 30 menit sebelumnya, bisa ditandai selesai atau ditunda 10 menit
 - Kategori dengan nama dan warna sendiri
 - 12 pilihan nada yang bisa berulang 1, 3, 5, 10 kali, atau sampai dimatikan
-- Tampilan langit yang berubah mengikuti jam, tema terang dan gelap
+- Pemandangan gunung dan sawah yang berubah mengikuti jam, tema terang dan gelap
 - Bisa dibuka tanpa internet setelah kunjungan pertama
 - Backup dan pemulihan jadwal lewat file
 - Versi Android bisa diperbarui dari dalam aplikasi, sebagian besar tanpa memasang APK lagi

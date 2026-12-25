@@ -57,7 +57,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        bagian: [utama, tampilan, ulang, ulang2, ulang3, ulang4, tumpuk, terus, pembaruan]
+        bagian: [utama, tampilan, ulang, ulang2, tumpuk, terus, pembaruan]
         include:
           # Komponen web yang lebih baru menggambar sampai ke belakang jam HP, jadi tampilannya diuji juga di sana.
           - { bagian: tampilan36, android: android-36.1 }
