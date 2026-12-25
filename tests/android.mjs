@@ -571,7 +571,12 @@ async function looks() {
   const app = await open();
   await save(app, 'Rapat tim', 90, `{ category: 'kerja', remind: 10 }`);
   details.push(await app.run(`navigator.userAgent.match(/Chrome\\/\\d+/)[0] + ', layar ' + innerWidth + 'x' + innerHeight + ', atas ' + getComputedStyle(document.body, '::before').height`));
-  for (const [hour, theme] of [['05:40', 'light'], ['10:05', 'light'], ['12:30', 'dark'], ['17:35', 'light'], ['21:30', 'dark']]) {
+  // Emulator yang baru menyala kadang belum menggambar jamnya. Kosong (1.0) berbeda dari ikon yang salah warna, yang tetap di atas 1.2.
+  const from = Date.now();
+  const bare = barContrast().best;
+  const drawn = await until(() => barContrast().best > 1.2, 45, 1000);
+  details.push(`Bilah status awal: kontras ${bare.toFixed(1)}, ${drawn ? `tergambar setelah ${((Date.now() - from) / 1000).toFixed(1)} detik` : 'tetap kosong'}. ${grep('dumpsys window', /mCurrentFocus/, 1)}`);
+  for (const [hour, theme] of [['05:40', 'light'], ['10:05', 'light'], ['12:30', 'dark'], ['17:35', 'light'], ['21:30', 'dark'], ['05:40', 'light'], ['06:50', 'dark'], ['16:20', 'light']]) {
     // Jam halaman digeser, jam HP tidak diubah.
     const page = JSON.parse(await app.run(`(async () => {
       const db = await import('/js/store.js');
