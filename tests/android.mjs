@@ -78,7 +78,10 @@ async function connect() {
     const m = JSON.parse(e.data);
     if (m.method === 'Runtime.exceptionThrown') errors.push(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text);
     if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') {
-      errors.push(m.params.args.map((a) => (a.preview ? JSON.stringify(Object.fromEntries(a.preview.properties.map((p) => [p.name, p.value]))) : a.description ?? a.value)).join(' '));
+      const text = m.params.args.map((a) => (a.preview ? JSON.stringify(Object.fromEntries(a.preview.properties.map((p) => [p.name, p.value]))) : a.description ?? a.value)).join(' ');
+      // Internet emulator kadang belum siap. Aplikasinya memang diam dan mencoba lagi, jadi hanya dicatat.
+      if (/^\{"message":"Versi terbaru belum bisa dibaca: Unable to resolve/.test(text)) details.push(`Emulator belum tersambung internet: ${text}`);
+      else errors.push(text);
     }
     waiting.get(m.id)?.(m);
     waiting.delete(m.id);
